@@ -2,14 +2,21 @@ import type { Database } from "@/integrations/supabase/types";
 
 type T = Database["public"]["Tables"];
 
-export type Client = T["clients"]["Row"];
-export type ClientInput = T["clients"]["Insert"];
+type ClientCrmFields = {
+  status?: string;
+  acquisition_source?: string | null;
+  tags?: string[] | null;
+  archived_at?: string | null;
+};
+
+export type Client = T["clients"]["Row"] & ClientCrmFields;
+export type ClientInput = T["clients"]["Insert"] & Partial<ClientCrmFields>;
 export type ServiceCategory = T["service_categories"]["Row"];
 export type Service = T["services"]["Row"];
 export type ServiceInput = T["services"]["Insert"];
 export type Project = T["projects"]["Row"];
 export type ProjectInput = T["projects"]["Insert"];
-export type Invoice = T["invoices"]["Row"];
+export type Invoice = T["invoices"]["Row"] & { service_request_id?: string | null };
 export type InvoiceInput = T["invoices"]["Insert"];
 export type InvoiceItem = T["invoice_items"]["Row"];
 export type Payment = T["payments"]["Row"];
@@ -41,6 +48,9 @@ export type InvoiceWithRelations = Invoice & {
   service_requests?: { id: string; title: string; status: string } | null;
 };
 export type PaymentWithRelations = Payment & {
+  provider_reference?: string | null;
+  channel?: string | null;
+  currency?: string | null;
   clients: Pick<Client, "id" | "full_name"> | null;
   invoices: Pick<Invoice, "id" | "invoice_number"> | null;
   projects: Pick<Project, "id" | "title"> | null;

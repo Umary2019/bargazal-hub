@@ -7,6 +7,13 @@ import { logActivity } from "./activity";
 import type { Database } from "@/integrations/supabase/types";
 
 export type ServiceRequest = Database["public"]["Tables"]["service_requests"]["Row"] & {
+  rejection_reason?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  rejected_by?: string | null;
+  rejected_at?: string | null;
+  processed_by?: string | null;
+  processed_at?: string | null;
   clients?: { id: string; full_name: string; email: string | null; phone: string | null } | null;
   services?: { id: string; name: string } | null;
   projects?: {
@@ -62,7 +69,7 @@ export function useServiceRequestInvoice(
     enabled: Boolean(serviceRequestId || projectId),
     queryFn: async () => {
       if (serviceRequestId) {
-        const { data } = await supabase
+        const { data } = await (supabase as any)
           .from("invoices")
           .select("id, invoice_number, total, amount_paid, balance, status, issue_date")
           .eq("service_request_id", serviceRequestId)

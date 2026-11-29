@@ -43,7 +43,7 @@ export function useSaveClient() {
       if (id) {
         const { data, error } = await supabase
           .from("clients")
-          .update(values)
+          .update(values as never)
           .eq("id", id)
           .select()
           .single();
@@ -51,7 +51,7 @@ export function useSaveClient() {
         await logActivity("client", data.id, "updated", data.full_name);
         return data;
       }
-      const { data, error } = await supabase.from("clients").insert(values).select().single();
+      const { data, error } = await supabase.from("clients").insert(values as never).select().single();
       if (error) throw error;
       await logActivity("client", data.id, "created", data.full_name);
       return data;
@@ -168,7 +168,7 @@ export function useImportClients() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (newClients: ClientInput[]) => {
-      const { data, error } = await supabase.from("clients").insert(newClients).select();
+      const { data, error } = await supabase.from("clients").insert(newClients as never).select();
       if (error) throw error;
       return data;
     },
