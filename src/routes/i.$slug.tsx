@@ -1,53 +1,48 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 
 import "../features/invitations/invitations.css";
 import "../features/invitations/invitations-cinematic.css";
-import { supabase } from "@/integrations/supabase/client";
 import { CinematicInvitation } from "@/features/invitations/components/CinematicInvitation";
-import type { InvitationConfig } from "@/features/invitations/types";
+import { getPublicInvitation } from "@/features/invitations/invitations.functions";
 
 export const Route = createFileRoute("/i/$slug")({
+  loader: async ({ params }) => {
+    try {
+      return await getPublicInvitation({ data: { slug: params.slug } });
+    } catch (error) {
+      console.error("Could not load invitation:", error);
+      return null;
+    }
+  },
+  head: ({ loaderData }) => {
+    const config = loaderData?.config;
+    const title = config
+      ? `${config.groom_name} & ${config.bride_name} | Wedding Invitation`
+      : "Wedding Invitation | Bargazal Royal Wedding";
+    const description =
+      config?.welcome_message ||
+      "You are warmly invited to celebrate with us through this digital wedding invitation.";
+    const meta = [
+      { title },
+      { name: "description", content: description },
+      { property: "og:title", content: title },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ];
+    if (config?.couple_photo_url && /^https:\/\//i.test(config.couple_photo_url)) {
+      meta.push({ property: "og:image", content: config.couple_photo_url });
+    }
+    return { meta };
+  },
   component: PublicInvitation,
 });
 
 function PublicInvitation() {
   const { slug } = Route.useParams();
-  const [config, setConfig] = useState<InvitationConfig | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const { data, error } = await (
-          supabase as never as {
-            rpc: (name: string, args: unknown) => Promise<{ data: unknown; error: unknown }>;
-          }
-        ).rpc("get_public_invitation", { _slug: slug });
-        if (error) throw error;
-        if (active && data) setConfig((data as { config: InvitationConfig }).config);
-      } catch (error) {
-        console.error("Could not load invitation:", error);
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [slug]);
-
-  if (loading)
-    return (
-      <div className="invitations-page" style={{ display: "grid", placeItems: "center" }}>
-        Loading invitation…
-      </div>
-    );
-  if (!config)
+  const invitation = Route.useLoaderData();
+  if (!invitation)
     return (
       <div
         className="invitations-page"
@@ -63,5 +58,5 @@ function PublicInvitation() {
       </div>
     );
 
-  return <CinematicInvitation config={config} slug={slug} />;
+  return <CinematicInvitation config={invitation.config} slug={slug} />;
 }

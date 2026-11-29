@@ -10,7 +10,7 @@ export const Route = createFileRoute("/invitations/sample/$template")({
   component: InvitationSamplePage,
   head: ({ params }) => {
     const template = invitationTemplates.find((item) => item.id === params.template);
-    const title = `${template?.name ?? "Invitation design"} | Bargazal Digital Invitations`;
+    const title = `${template?.name ?? "Invitation design"} | Bargazal Royal Wedding`;
     const description =
       template?.description ?? "Explore a premium digital invitation design concept.";
     return {

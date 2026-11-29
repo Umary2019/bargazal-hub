@@ -16,7 +16,7 @@ export const Route = createFileRoute("/invitations")({
   component: InvitationsLanding,
   head: () => ({
     meta: [
-      { title: "Bargazal Digital Invitations" },
+      { title: "Bargazal Royal Wedding | Animated Invitations" },
       {
         name: "description",
         content: "Elegant personalised digital wedding, Nikkah and Walimah invitations.",
@@ -52,7 +52,7 @@ function InvitationsLanding() {
       <header className="inv-nav">
         <div className="inv-shell inv-nav-inner">
           <Link to="/invitations" className="inv-brand">
-            Bargazal Digital
+            Bargazal Royal Wedding
             <small>Invitations</small>
           </Link>
           <nav className="inv-links" aria-label="Main navigation">
@@ -112,7 +112,7 @@ function InvitationsLanding() {
       <main>
         <section className="inv-shell inv-hero" id="top">
           <div>
-            <p className="inv-eyebrow">Bargazal Digital Invitations</p>
+            <p className="inv-eyebrow">Bargazal Royal Wedding</p>
             <h1>Your Special Day Deserves an Extraordinary Invitation.</h1>
             <p>
               Create elegant, personalised digital wedding invitations that bring your celebration
@@ -135,7 +135,7 @@ function InvitationsLanding() {
           <div className="inv-stage" aria-label="Invitation design preview">
             <div className="inv-stage-caption">
               <span>THE SIGNATURE COLLECTION</span>
-              <span>01 — 04</span>
+              <span>01 — {String(invitationTemplates.length).padStart(2, "0")}</span>
             </div>
             <div className="mock-card one">
               <div className="mock-inner">
@@ -328,7 +328,7 @@ function InvitationsLanding() {
         <div className="inv-shell">
           <div className="inv-footer-top">
             <Link to="/invitations" className="inv-brand">
-              Bargazal Digital<small>Invitations</small>
+              Bargazal Royal Wedding<small>Animated Invitations</small>
             </Link>
             <p>Thoughtful invitations for the moments that matter.</p>
             <a href="#top">Back to top ↑</a>
