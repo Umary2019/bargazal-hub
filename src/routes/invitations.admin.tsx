@@ -16,6 +16,16 @@ type Row = {
   updated_at: string;
 };
 
+type RsvpRow = {
+  id: string;
+  name: string;
+  phone: string | null;
+  attendance_status: string;
+  guest_count: number;
+  message: string | null;
+  created_at: string;
+};
+
 export const Route = createFileRoute("/invitations/admin")({
   component: AdminPage,
 });
@@ -31,6 +41,9 @@ function AdminPage() {
 function InvitationAdmin() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedInvitationId, setSelectedInvitationId] = useState<string | null>(null);
+  const [responses, setResponses] = useState<RsvpRow[]>([]);
+  const [responsesLoading, setResponsesLoading] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -99,6 +112,36 @@ function InvitationAdmin() {
     }
   }
 
+  async function loadResponses(row: Row) {
+    setSelectedInvitationId(row.id);
+    setResponsesLoading(true);
+    const { data, error } = await (
+      supabase as never as {
+        from: (table: string) => {
+          select: (columns: string) => {
+            eq: (column: string, value: string) => {
+              order: (
+                column: string,
+                options: unknown,
+              ) => Promise<{ data: RsvpRow[] | null; error: unknown }>;
+            };
+          };
+        };
+      }
+    )
+      .from("invitation_rsvps")
+      .select("id,name,phone,attendance_status,guest_count,message,created_at")
+      .eq("invitation_id", row.id)
+      .order("created_at", { ascending: false });
+    if (error) {
+      toast.error("Could not load RSVP responses.");
+      setResponses([]);
+    } else {
+      setResponses(data ?? []);
+    }
+    setResponsesLoading(false);
+  }
+
   return (
     <div className="invitations-page">
       <main className="inv-shell" style={{ padding: "32px 0 64px" }}>
@@ -127,6 +170,13 @@ function InvitationAdmin() {
                     </p>
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      className="inv-button secondary"
+                      type="button"
+                      onClick={() => void loadResponses(row)}
+                    >
+                      View RSVPs
+                    </button>
                     {row.status !== "published" && (
                       <button className="inv-button" type="button" onClick={() => publish(row)}>
                         Publish approved
@@ -143,6 +193,32 @@ function InvitationAdmin() {
                     )}
                   </div>
                 </div>
+                {selectedInvitationId === row.id && (
+                  <section aria-label={`RSVP responses for ${row.slug ?? "invitation"}`}>
+                    <h4>Guest responses</h4>
+                    {responsesLoading ? (
+                      <p>Loading RSVP responses…</p>
+                    ) : responses.length === 0 ? (
+                      <p>No RSVP responses yet.</p>
+                    ) : (
+                      <div style={{ display: "grid", gap: 10 }}>
+                        {responses.map((response) => (
+                          <article className="inv-panel" key={response.id}>
+                            <strong>{response.name}</strong>
+                            <p>
+                              {response.attendance_status.replace("_", " ")} ·{" "}
+                              {response.guest_count} guest
+                              {response.guest_count === 1 ? "" : "s"}
+                              {response.phone ? ` · ${response.phone}` : ""}
+                            </p>
+                            {response.message && <p>{response.message}</p>}
+                            <small>{new Date(response.created_at).toLocaleString()}</small>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
               </article>
             ))}
             {rows.length === 0 && <p style={{ color: "#a9a49a" }}>No invitation records found.</p>}

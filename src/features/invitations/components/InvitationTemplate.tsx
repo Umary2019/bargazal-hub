@@ -1,3 +1,5 @@
+import { CalendarDays, Clock3, MapPin } from "lucide-react";
+
 import { invitationTemplates } from "../config";
 import type { InvitationConfig } from "../types";
 
@@ -11,77 +13,88 @@ export function InvitationTemplate({ config, compact = false, onRsvp }: Props) {
   const theme =
     invitationTemplates.find((item) => item.id === config.template_id) ?? invitationTemplates[0];
   if (!theme) return null;
+
   const date = config.event_date
     ? new Intl.DateTimeFormat("en-NG", { dateStyle: "long" }).format(
         new Date(`${config.event_date}T12:00:00`),
       )
-    : "Your celebration date";
-  const names = [config.groom_name || "Groom", config.bride_name || "Bride"].join(" & ");
+    : "Date to be announced";
 
   return (
     <article
-      className={
-        compact
-          ? "relative min-h-[520px] overflow-hidden rounded-[28px]"
-          : "relative min-h-[680px] overflow-hidden rounded-[32px]"
-      }
-      style={{ background: theme.background, color: theme.foreground }}
+      className={`invitation-cover invitation-theme-${config.template_id}${compact ? " is-compact" : ""}`}
+      style={{ backgroundColor: theme.background, color: theme.foreground }}
     >
-      <div
-        className="absolute inset-4 rounded-[22px] border"
-        style={{ borderColor: `${theme.accent}66` }}
-        aria-hidden="true"
-      />
-      <div className="relative z-10 flex min-h-[inherit] flex-col items-center justify-between px-8 py-12 text-center">
-        <div>
-          <p
-            className="text-[11px] font-semibold uppercase tracking-[0.38em]"
-            style={{ color: theme.accent }}
-          >
-            {config.event_type}
-          </p>
-          <p className="mt-5 max-w-md text-sm opacity-75">{config.event_title}</p>
-        </div>
-        <div>
+      <div className="invitation-cover-glow" aria-hidden="true" />
+      <div className="invitation-cover-frame" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className="invitation-cover-content">
+        <p className="invitation-kicker" style={{ color: theme.accent }}>
+          The honour of your presence is requested
+        </p>
+        <div className="invitation-emblem" style={{ borderColor: `${theme.accent}88` }}>
           {config.couple_photo_url ? (
-            <img
-              src={config.couple_photo_url}
-              alt=""
-              className="mx-auto mb-6 h-36 w-36 rounded-full object-cover"
-              style={{ border: `3px solid ${theme.accent}` }}
-            />
+            <img src={config.couple_photo_url} alt="" />
           ) : (
-            <div
-              className="mx-auto mb-6 h-32 w-32 rounded-full border"
-              style={{ borderColor: `${theme.accent}99`, background: `${theme.accent}12` }}
-            />
+            <span style={{ color: theme.accent }}>
+              {(config.groom_name || "G").slice(0, 1)}
+              <i>&amp;</i>
+              {(config.bride_name || "B").slice(0, 1)}
+            </span>
           )}
-          <h1 className="font-serif text-4xl leading-tight sm:text-5xl">{names}</h1>
-          {config.family_names && <p className="mt-4 text-sm opacity-75">{config.family_names}</p>}
         </div>
-        <div className="max-w-md">
-          <p className="text-base">{date}</p>
+        <p className="invitation-event-type" style={{ color: theme.accent }}>
+          {config.event_type}
+        </p>
+        <h1 className="invitation-couple-names">
+          <span>{config.groom_name || "Groom"}</span>
+          <i style={{ color: theme.accent }}>&amp;</i>
+          <span>{config.bride_name || "Bride"}</span>
+        </h1>
+        <div className="invitation-divider" style={{ backgroundColor: theme.accent }} />
+        <p className="invitation-family-line">
+          {config.family_names || "Together with our families"}
+        </p>
+        <p className="invitation-message">{config.welcome_message}</p>
+
+        <div className="invitation-event-details">
+          <div>
+            <CalendarDays size={15} strokeWidth={1.5} style={{ color: theme.accent }} />
+            <span>{date}</span>
+          </div>
           {config.start_time && (
-            <p className="mt-2 text-sm opacity-80">
-              {config.start_time}
-              {config.end_time ? ` – ${config.end_time}` : ""}
-            </p>
+            <div>
+              <Clock3 size={15} strokeWidth={1.5} style={{ color: theme.accent }} />
+              <span>
+                {config.start_time}
+                {config.end_time ? ` — ${config.end_time}` : ""}
+              </span>
+            </div>
           )}
-          {config.venue && <p className="mt-3 text-sm font-medium">{config.venue}</p>}
-          {config.venue_address && (
-            <p className="mt-1 text-xs opacity-75">{config.venue_address}</p>
-          )}
-          {onRsvp && config.rsvp_enabled && (
-            <button
-              type="button"
-              onClick={onRsvp}
-              className="mt-6 rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ background: theme.accent, color: theme.background }}
-            >
-              RSVP
-            </button>
+          {config.venue && (
+            <div>
+              <MapPin size={15} strokeWidth={1.5} style={{ color: theme.accent }} />
+              <span>
+                {config.venue}
+                {config.venue_address ? ` · ${config.venue_address}` : ""}
+              </span>
+            </div>
           )}
         </div>
+        {onRsvp && config.rsvp_enabled && (
+          <button
+            type="button"
+            className="invitation-rsvp-button"
+            onClick={onRsvp}
+            style={{ borderColor: theme.accent, color: theme.accent }}
+          >
+            Kindly respond
+          </button>
+        )}
       </div>
     </article>
   );

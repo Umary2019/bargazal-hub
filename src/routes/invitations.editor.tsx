@@ -12,7 +12,16 @@ import { defaultInvitationConfig, invitationTemplates } from "@/features/invitat
 import type { InvitationConfig, InvitationTemplateId } from "@/features/invitations/types";
 
 const searchSchema = z.object({
-  template: z.enum(["midnight-gold", "royal-emerald", "royal-ivory", "burgundy-royale"]).optional(),
+  template: z
+    .enum([
+      "midnight-gold",
+      "royal-emerald",
+      "royal-ivory",
+      "burgundy-royale",
+      "islamic-heritage",
+      "modern-minimal",
+    ])
+    .optional(),
   package: z.enum(["digital_elegance", "royal_motion", "royal_signature_vip"]).optional(),
 });
 
@@ -133,6 +142,27 @@ function InvitationEditor() {
             />
           </div>
           <div className="inv-field">
+            <label>Family introduction</label>
+            <input
+              value={config.family_introduction ?? ""}
+              onChange={(event) => update("family_introduction", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
+            <label>Groom&apos;s family line</label>
+            <input
+              value={config.groom_family_name ?? ""}
+              onChange={(event) => update("groom_family_name", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
+            <label>Bride&apos;s family line</label>
+            <input
+              value={config.bride_family_name ?? ""}
+              onChange={(event) => update("bride_family_name", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
             <label>Event type</label>
             <select
               value={config.event_type}
@@ -147,6 +177,13 @@ function InvitationEditor() {
             </select>
           </div>
           <div className="inv-field">
+            <label>Invitation announcement (handwritten)</label>
+            <textarea
+              value={config.invitation_announcement ?? ""}
+              onChange={(event) => update("invitation_announcement", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
             <label>Event date</label>
             <input
               type="date"
@@ -155,11 +192,35 @@ function InvitationEditor() {
             />
           </div>
           <div className="inv-field">
+            <label>Displayed date text (optional)</label>
+            <input
+              value={config.event_date_text ?? ""}
+              placeholder="Friday 27th November, 2026"
+              onChange={(event) => update("event_date_text", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
+            <label>Event time zone</label>
+            <input
+              value={config.event_timezone ?? ""}
+              placeholder="Africa/Lagos"
+              onChange={(event) => update("event_timezone", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
             <label>Start time</label>
             <input
               type="time"
               value={config.start_time}
               onChange={(event) => update("start_time", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
+            <label>Displayed time text (optional)</label>
+            <input
+              value={config.event_time_text ?? ""}
+              placeholder="2:30pm prompt"
+              onChange={(event) => update("event_time_text", event.target.value)}
             />
           </div>
           <div className="inv-field">
@@ -182,11 +243,33 @@ function InvitationEditor() {
             />
           </div>
           <div className="inv-field">
+            <label>Dress code</label>
+            <input
+              value={config.dress_code ?? ""}
+              onChange={(event) => update("dress_code", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
             <label>Google Maps location link</label>
             <input
               type="url"
               value={config.maps_url}
               onChange={(event) => update("maps_url", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
+            <label>Meeting point</label>
+            <input
+              value={config.meeting_point ?? ""}
+              onChange={(event) => update("meeting_point", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
+            <label>Meeting point map link</label>
+            <input
+              type="url"
+              value={config.meeting_point_url ?? ""}
+              onChange={(event) => update("meeting_point_url", event.target.value)}
             />
           </div>
           <div className="inv-field">
@@ -210,6 +293,60 @@ function InvitationEditor() {
               value={config.couple_photo_url}
               onChange={(event) => update("couple_photo_url", event.target.value)}
             />
+          </div>
+          <div className="inv-field">
+            <label>Additional photograph URLs</label>
+            <textarea
+              value={(config.photo_urls ?? []).join("\n")}
+              placeholder="Add one HTTPS image URL per line"
+              onChange={(event) =>
+                update(
+                  "photo_urls",
+                  event.target.value
+                    .split("\n")
+                    .map((url) => url.trim())
+                    .filter(Boolean),
+                )
+              }
+            />
+          </div>
+          <div className="inv-field">
+            <label>Show photographs</label>
+            <select
+              value={config.show_photographs === false ? "no" : "yes"}
+              onChange={(event) => update("show_photographs", event.target.value === "yes")}
+            >
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div className="inv-field">
+            <label>Background music URL (HTTPS, optional)</label>
+            <input
+              type="url"
+              value={config.background_music_url ?? ""}
+              onChange={(event) => update("background_music_url", event.target.value)}
+            />
+          </div>
+          <div className="inv-field">
+            <label>Show wedding countdown</label>
+            <select
+              value={config.countdown_enabled === false ? "no" : "yes"}
+              onChange={(event) => update("countdown_enabled", event.target.value === "yes")}
+            >
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div className="inv-field">
+            <label>Show sealed envelope first</label>
+            <select
+              value={config.envelope_enabled === false ? "no" : "yes"}
+              onChange={(event) => update("envelope_enabled", event.target.value === "yes")}
+            >
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
           </div>
           <div className="inv-field">
             <label>RSVP enabled</label>

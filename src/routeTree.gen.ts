@@ -36,6 +36,7 @@ import { Route as InvoicesIdRouteImport } from './routes/invoices.$id'
 import { Route as ProjectsIdRouteImport } from './routes/projects.$id'
 import { Route as ApiInvitationsRsvpRouteImport } from './routes/api/invitations/rsvp'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
+import { Route as InvitationsSampleTemplateRouteImport } from './routes/invitations.sample.$template'
 import { Route as PublicInvoicesTokenRouteImport } from './routes/public.invoices.$token'
 import { Route as ApiInvitationsPaystackInitRouteImport } from './routes/api/invitations/paystack/init'
 import { Route as ApiInvitationsPaystackVerifyRouteImport } from './routes/api/invitations/paystack/verify'
@@ -181,6 +182,12 @@ const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   path: '/api/public/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InvitationsSampleTemplateRoute =
+  InvitationsSampleTemplateRouteImport.update({
+    id: '/sample/$template',
+    path: '/sample/$template',
+    getParentRoute: () => InvitationsRoute,
+  } as any)
 const PublicInvoicesTokenRoute = PublicInvoicesTokenRouteImport.update({
   id: '/public/invoices/$token',
   path: '/public/invoices/$token',
@@ -259,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/projects/$id': typeof ProjectsIdRoute
   '/api/invitations/rsvp': typeof ApiInvitationsRsvpRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/invitations/sample/$template': typeof InvitationsSampleTemplateRoute
   '/public/invoices/$token': typeof PublicInvoicesTokenRoute
   '/api/invitations/paystack/init': typeof ApiInvitationsPaystackInitRoute
   '/api/invitations/paystack/verify': typeof ApiInvitationsPaystackVerifyRoute
@@ -297,6 +305,7 @@ export interface FileRoutesByTo {
   '/projects/$id': typeof ProjectsIdRoute
   '/api/invitations/rsvp': typeof ApiInvitationsRsvpRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/invitations/sample/$template': typeof InvitationsSampleTemplateRoute
   '/public/invoices/$token': typeof PublicInvoicesTokenRoute
   '/api/invitations/paystack/init': typeof ApiInvitationsPaystackInitRoute
   '/api/invitations/paystack/verify': typeof ApiInvitationsPaystackVerifyRoute
@@ -336,6 +345,7 @@ export interface FileRoutesById {
   '/projects/$id': typeof ProjectsIdRoute
   '/api/invitations/rsvp': typeof ApiInvitationsRsvpRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/invitations/sample/$template': typeof InvitationsSampleTemplateRoute
   '/public/invoices/$token': typeof PublicInvoicesTokenRoute
   '/api/invitations/paystack/init': typeof ApiInvitationsPaystackInitRoute
   '/api/invitations/paystack/verify': typeof ApiInvitationsPaystackVerifyRoute
@@ -376,6 +386,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/api/invitations/rsvp'
     | '/api/public/health'
+    | '/invitations/sample/$template'
     | '/public/invoices/$token'
     | '/api/invitations/paystack/init'
     | '/api/invitations/paystack/verify'
@@ -414,6 +425,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/api/invitations/rsvp'
     | '/api/public/health'
+    | '/invitations/sample/$template'
     | '/public/invoices/$token'
     | '/api/invitations/paystack/init'
     | '/api/invitations/paystack/verify'
@@ -452,6 +464,7 @@ export interface FileRouteTypes {
     | '/projects/$id'
     | '/api/invitations/rsvp'
     | '/api/public/health'
+    | '/invitations/sample/$template'
     | '/public/invoices/$token'
     | '/api/invitations/paystack/init'
     | '/api/invitations/paystack/verify'
@@ -687,6 +700,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invitations/sample/$template': {
+      id: '/invitations/sample/$template'
+      path: '/sample/$template'
+      fullPath: '/invitations/sample/$template'
+      preLoaderRoute: typeof InvitationsSampleTemplateRouteImport
+      parentRoute: typeof InvitationsRoute
+    }
     '/public/invoices/$token': {
       id: '/public/invoices/$token'
       path: '/public/invoices/$token'
@@ -768,12 +788,14 @@ interface InvitationsRouteChildren {
   InvitationsAdminRoute: typeof InvitationsAdminRoute
   InvitationsDashboardRoute: typeof InvitationsDashboardRoute
   InvitationsEditorRoute: typeof InvitationsEditorRoute
+  InvitationsSampleTemplateRoute: typeof InvitationsSampleTemplateRoute
 }
 
 const InvitationsRouteChildren: InvitationsRouteChildren = {
   InvitationsAdminRoute: InvitationsAdminRoute,
   InvitationsDashboardRoute: InvitationsDashboardRoute,
   InvitationsEditorRoute: InvitationsEditorRoute,
+  InvitationsSampleTemplateRoute: InvitationsSampleTemplateRoute,
 }
 
 const InvitationsRouteWithChildren = InvitationsRoute._addFileChildren(

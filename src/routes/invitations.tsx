@@ -1,9 +1,15 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowRight, Menu, Sparkles, X } from "lucide-react";
 
 import "../features/invitations/invitations.css";
-import { invitationPackages, invitationTemplates } from "@/features/invitations/config";
+import {
+  invitationPackages,
+  invitationSample,
+  invitationTemplates,
+} from "@/features/invitations/config";
+import { InvitationTemplate } from "@/features/invitations/components/InvitationTemplate";
+import type { InvitationTemplateId } from "@/features/invitations/types";
 import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/invitations")({
@@ -21,8 +27,25 @@ export const Route = createFileRoute("/invitations")({
 
 function InvitationsLanding() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedSample, setSelectedSample] = useState<InvitationTemplateId | null>(null);
   const navigate = useNavigate();
   const { session } = useAuth();
+  const isSampleRoute = useRouterState({
+    select: (state) =>
+      state.matches.some((match) => match.routeId === "/invitations/sample/$template"),
+  });
+  const sampleTemplate = invitationTemplates.find((item) => item.id === selectedSample);
+
+  useEffect(() => {
+    if (!selectedSample) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedSample(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selectedSample]);
+
+  if (isSampleRoute) return <Outlet />;
 
   return (
     <div className="invitations-page">
@@ -72,6 +95,16 @@ function InvitationsLanding() {
             <a href="#contact" onClick={() => setMenuOpen(false)}>
               Contact
             </a>
+            <button
+              className="inv-button secondary"
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                navigate({ to: session ? "/invitations/dashboard" : "/login" });
+              }}
+            >
+              {session ? "Customer dashboard" : "Customer account"}
+            </button>
           </nav>
         )}
       </header>
@@ -83,90 +116,109 @@ function InvitationsLanding() {
             <h1>Your Special Day Deserves an Extraordinary Invitation.</h1>
             <p>
               Create elegant, personalised digital wedding invitations that bring your celebration
-              to life. From beautiful invitation websites to cinematic wedding invitation videos,
-              make every invitation memorable.
+              to life. Thoughtful design, meaningful details and a beautiful experience for every
+              guest.
             </p>
             <div className="inv-actions">
               <a className="inv-button" href="#designs">
-                Explore Invitation Designs
+                Explore the collection <ArrowRight size={16} />
               </a>
               <a className="inv-button secondary" href="#packages">
-                View Packages
+                View packages <ArrowDown size={16} />
               </a>
+            </div>
+            <div className="inv-hero-note">
+              <Sparkles size={15} />
+              <span>Designed for your day. Made to be remembered.</span>
             </div>
           </div>
           <div className="inv-stage" aria-label="Invitation design preview">
+            <div className="inv-stage-caption">
+              <span>THE SIGNATURE COLLECTION</span>
+              <span>01 — 04</span>
+            </div>
             <div className="mock-card one">
               <div className="mock-inner">
-                <small>Wedding</small>
+                <small>Wedding invitation</small>
                 <strong>
-                  Umar
+                  Amara
                   <br />
-                  &amp; Aisha
+                  &amp; Tunde
                 </strong>
-                <span>12 · 12 · 2026</span>
+                <span>12 DECEMBER 2026 · ABUJA</span>
               </div>
             </div>
             <div className="mock-card two">
               <div className="mock-inner">
-                <small>Walimah</small>
+                <small>Nikkah ceremony</small>
                 <strong>
-                  Zainab
+                  Zara
                   <br />
-                  &amp; Yusuf
+                  &amp; Ibrahim
                 </strong>
-                <span>Love &amp; celebration</span>
+                <span>16 JANUARY 2027 · ABUJA</span>
               </div>
             </div>
+            <a className="inv-stage-link" href="#designs">
+              Explore all four designs <ArrowRight size={14} />
+            </a>
           </div>
         </section>
 
         <section className="inv-section" id="designs">
           <div className="inv-shell">
-            <p className="inv-eyebrow">The collection</p>
-            <h2>Featured invitation designs</h2>
+            <div className="inv-section-heading">
+              <div>
+                <p className="inv-eyebrow">A considered collection</p>
+                <h2>Find the design that feels like you.</h2>
+              </div>
+              <p className="inv-heading-copy">
+                Four original visual directions. Each one is a starting point for your own story.
+              </p>
+            </div>
             <div className="inv-grid">
-              {invitationTemplates.map((template) => (
-                <article className="inv-card" key={template.id}>
+              {invitationTemplates.map((template, index) => (
+                <article
+                  className={`inv-card inv-design-card inv-design-${template.id}`}
+                  key={template.id}
+                >
                   <div className="inv-card-preview">
-                    <div
-                      className="mini-template"
-                      style={{
-                        background: template.background,
-                        color: template.foreground,
-                        border: `1px solid ${template.accent}55`,
-                      }}
-                    >
-                      <small style={{ color: template.accent }}>Together in celebration</small>
-                      <strong>
-                        Umar &amp;
-                        <br />
-                        Aisha
-                      </strong>
-                      <span
-                        style={{ color: template.accent, fontFamily: "ui-sans-serif, system-ui" }}
-                      >
-                        {template.name}
-                      </span>
+                    <div className="inv-card-preview-art">
+                      <InvitationTemplate config={invitationSample(template.id)} compact />
                     </div>
+                    <span className="inv-design-number">0{index + 1}</span>
                   </div>
                   <div className="inv-card-body">
-                    <h3>{template.name}</h3>
+                    <div className="inv-design-title-row">
+                      <h3>{template.name}</h3>
+                      <span className="inv-design-type">
+                        {invitationSample(template.id).event_type}
+                      </span>
+                    </div>
                     <p>{template.description}</p>
-                    <p>{template.compatibility}</p>
                     <div className="inv-card-actions">
+                      <button
+                        className="inv-button"
+                        type="button"
+                        onClick={() => setSelectedSample(template.id)}
+                      >
+                        View sample <ArrowRight size={14} />
+                      </button>
                       <Link
                         to="/invitations/editor"
                         className="inv-button secondary"
                         search={{ template: template.id }}
                       >
-                        Preview &amp; customise
+                        Personalise
                       </Link>
                     </div>
                   </div>
                 </article>
               ))}
             </div>
+            <p className="inv-sample-disclaimer">
+              Sample names, dates and event details are for design demonstration only.
+            </p>
           </div>
         </section>
 
@@ -274,9 +326,87 @@ function InvitationsLanding() {
       </main>
       <footer className="inv-footer">
         <div className="inv-shell">
-          Bargazal Digital Invitations · A product of Bargazal and Sons Tech Solutions
+          <div className="inv-footer-top">
+            <Link to="/invitations" className="inv-brand">
+              Bargazal Digital<small>Invitations</small>
+            </Link>
+            <p>Thoughtful invitations for the moments that matter.</p>
+            <a href="#top">Back to top ↑</a>
+          </div>
+          <div className="inv-footer-bottom">
+            <span>© {new Date().getFullYear()} Bargazal and Sons Tech Solutions</span>
+            <span>Made for your most meaningful day.</span>
+          </div>
         </div>
       </footer>
+      {sampleTemplate && selectedSample && (
+        <div
+          className="inv-sample-overlay"
+          role="presentation"
+          onClick={() => setSelectedSample(null)}
+        >
+          <section
+            className="inv-sample-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sample-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="inv-sample-dialog-heading">
+              <div>
+                <p className="inv-eyebrow">Design concept · sample details</p>
+                <h2 id="sample-dialog-title">{sampleTemplate.name}</h2>
+              </div>
+              <button
+                type="button"
+                className="inv-close-button"
+                aria-label="Close design preview"
+                onClick={() => setSelectedSample(null)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="inv-sample-dialog-content">
+              <div className="inv-sample-render">
+                <InvitationTemplate config={invitationSample(selectedSample)} />
+              </div>
+              <aside className="inv-sample-details">
+                <span className="inv-sample-chip">
+                  SIGNATURE DESIGN{" "}
+                  {String(
+                    invitationTemplates.findIndex((item) => item.id === selectedSample) + 1,
+                  ).padStart(2, "0")}
+                </span>
+                <h3>{sampleTemplate.description}</h3>
+                <p>
+                  This is a sample presentation. Your names, event details, venue and programme will
+                  be personalised for your celebration.
+                </p>
+                <div className="inv-sample-detail">
+                  <span>Designed for</span>
+                  <strong>{sampleTemplate.compatibility}</strong>
+                </div>
+                <div className="inv-sample-detail">
+                  <span>Personalisation</span>
+                  <strong>Names · date · venue · programme · RSVP</strong>
+                </div>
+                <Link
+                  to="/invitations/editor"
+                  search={{ template: selectedSample }}
+                  className="inv-button"
+                  onClick={() => setSelectedSample(null)}
+                >
+                  Personalise this design <ArrowRight size={16} />
+                </Link>
+                <a className="inv-full-sample-link" href={`/invitations/sample/${selectedSample}`}>
+                  Open shareable sample page <ArrowRight size={14} />
+                </a>
+                <p className="inv-login-note">Sign in is required to save a personal invitation.</p>
+              </aside>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

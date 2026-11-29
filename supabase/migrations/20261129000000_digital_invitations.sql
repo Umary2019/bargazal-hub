@@ -24,7 +24,9 @@ VALUES
   ('midnight-gold', 'Midnight Gold', 'Cinematic black and champagne gold.', ARRAY['Wedding','Nikkah','Walimah'], '{"background":"#080808","foreground":"#F7F4ED","accent":"#D6B878"}'),
   ('royal-emerald', 'Royal Emerald', 'Deep emerald and warm gold.', ARRAY['Wedding','Nikkah'], '{"background":"#12352B","foreground":"#F7F2E8","accent":"#D0AE67"}'),
   ('royal-ivory', 'Royal Ivory', 'Soft ivory and charcoal.', ARRAY['Wedding','Walimah'], '{"background":"#F4EFE4","foreground":"#282520","accent":"#A67C52"}'),
-  ('burgundy-royale', 'Burgundy Royale', 'Rich burgundy court-inspired presentation.', ARRAY['Wedding','Nikkah','Walimah'], '{"background":"#45151D","foreground":"#FFF8EF","accent":"#E0C38C"}')
+  ('burgundy-royale', 'Burgundy Royale', 'Rich burgundy court-inspired presentation.', ARRAY['Wedding','Nikkah','Walimah'], '{"background":"#45151D","foreground":"#FFF8EF","accent":"#E0C38C"}'),
+  ('islamic-heritage', 'Islamic Heritage', 'Emerald stationery with geometric architecture and Arabic calligraphy.', ARRAY['Nikkah','Walimah'], '{"background":"#174A3B","foreground":"#FFF8ED","accent":"#D4AF70"}'),
+  ('modern-minimal', 'Modern Minimal', 'An editorial ivory composition with fine antique-gold detailing.', ARRAY['Wedding','Nikkah','Walimah'], '{"background":"#F4EBDD","foreground":"#25211F","accent":"#B08D57"}')
 ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.invitation_orders (
@@ -92,6 +94,7 @@ CREATE TABLE IF NOT EXISTS public.invitation_rsvps (
   phone text,
   attendance_status text NOT NULL,
   guest_count integer NOT NULL DEFAULT 1 CHECK (guest_count >= 1),
+  message text CHECK (char_length(message) <= 500),
   submission_key text,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (invitation_id, submission_key),
