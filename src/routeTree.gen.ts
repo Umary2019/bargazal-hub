@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExpensesRouteImport } from './routes/expenses'
+import { Route as InvitationsRouteImport } from './routes/invitations'
 import { Route as InvoicesRouteImport } from './routes/invoices'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LoginRouteImport } from './routes/login'
@@ -27,10 +28,18 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as ClientsIdRouteImport } from './routes/clients.$id'
+import { Route as ISlugRouteImport } from './routes/i.$slug'
+import { Route as InvitationsAdminRouteImport } from './routes/invitations.admin'
+import { Route as InvitationsDashboardRouteImport } from './routes/invitations.dashboard'
+import { Route as InvitationsEditorRouteImport } from './routes/invitations.editor'
 import { Route as InvoicesIdRouteImport } from './routes/invoices.$id'
 import { Route as ProjectsIdRouteImport } from './routes/projects.$id'
+import { Route as ApiInvitationsRsvpRouteImport } from './routes/api/invitations/rsvp'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as PublicInvoicesTokenRouteImport } from './routes/public.invoices.$token'
+import { Route as ApiInvitationsPaystackInitRouteImport } from './routes/api/invitations/paystack/init'
+import { Route as ApiInvitationsPaystackVerifyRouteImport } from './routes/api/invitations/paystack/verify'
+import { Route as ApiInvitationsPaystackWebhookRouteImport } from './routes/api/invitations/paystack/webhook'
 import { Route as ApiPublicPaystackHealthRouteImport } from './routes/api/public/paystack/health'
 import { Route as ApiPublicPaystackInitRouteImport } from './routes/api/public/paystack/init'
 import { Route as ApiPublicPaystackRefundRouteImport } from './routes/api/public/paystack/refund'
@@ -55,6 +64,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const ExpensesRoute = ExpensesRouteImport.update({
   id: '/expenses',
   path: '/expenses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitationsRoute = InvitationsRouteImport.update({
+  id: '/invitations',
+  path: '/invitations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvoicesRoute = InvoicesRouteImport.update({
@@ -127,6 +141,26 @@ const ClientsIdRoute = ClientsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ClientsRoute,
 } as any)
+const ISlugRoute = ISlugRouteImport.update({
+  id: '/i/$slug',
+  path: '/i/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitationsAdminRoute = InvitationsAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => InvitationsRoute,
+} as any)
+const InvitationsDashboardRoute = InvitationsDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => InvitationsRoute,
+} as any)
+const InvitationsEditorRoute = InvitationsEditorRouteImport.update({
+  id: '/editor',
+  path: '/editor',
+  getParentRoute: () => InvitationsRoute,
+} as any)
 const InvoicesIdRoute = InvoicesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -136,6 +170,11 @@ const ProjectsIdRoute = ProjectsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => ProjectsRoute,
+} as any)
+const ApiInvitationsRsvpRoute = ApiInvitationsRsvpRouteImport.update({
+  id: '/api/invitations/rsvp',
+  path: '/api/invitations/rsvp',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   id: '/api/public/health',
@@ -147,6 +186,24 @@ const PublicInvoicesTokenRoute = PublicInvoicesTokenRouteImport.update({
   path: '/public/invoices/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInvitationsPaystackInitRoute =
+  ApiInvitationsPaystackInitRouteImport.update({
+    id: '/api/invitations/paystack/init',
+    path: '/api/invitations/paystack/init',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiInvitationsPaystackVerifyRoute =
+  ApiInvitationsPaystackVerifyRouteImport.update({
+    id: '/api/invitations/paystack/verify',
+    path: '/api/invitations/paystack/verify',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiInvitationsPaystackWebhookRoute =
+  ApiInvitationsPaystackWebhookRouteImport.update({
+    id: '/api/invitations/paystack/webhook',
+    path: '/api/invitations/paystack/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicPaystackHealthRoute = ApiPublicPaystackHealthRouteImport.update({
   id: '/api/public/paystack/health',
   path: '/api/public/paystack/health',
@@ -179,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/clients': typeof ClientsRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/expenses': typeof ExpensesRoute
+  '/invitations': typeof InvitationsRouteWithChildren
   '/invoices': typeof InvoicesRouteWithChildren
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
@@ -193,10 +251,18 @@ export interface FileRoutesByFullPath {
   '/staff': typeof StaffRoute
   '/work': typeof WorkRoute
   '/clients/$id': typeof ClientsIdRoute
+  '/i/$slug': typeof ISlugRoute
+  '/invitations/admin': typeof InvitationsAdminRoute
+  '/invitations/dashboard': typeof InvitationsDashboardRoute
+  '/invitations/editor': typeof InvitationsEditorRoute
   '/invoices/$id': typeof InvoicesIdRoute
   '/projects/$id': typeof ProjectsIdRoute
+  '/api/invitations/rsvp': typeof ApiInvitationsRsvpRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/public/invoices/$token': typeof PublicInvoicesTokenRoute
+  '/api/invitations/paystack/init': typeof ApiInvitationsPaystackInitRoute
+  '/api/invitations/paystack/verify': typeof ApiInvitationsPaystackVerifyRoute
+  '/api/invitations/paystack/webhook': typeof ApiInvitationsPaystackWebhookRoute
   '/api/public/paystack/health': typeof ApiPublicPaystackHealthRoute
   '/api/public/paystack/init': typeof ApiPublicPaystackInitRoute
   '/api/public/paystack/refund': typeof ApiPublicPaystackRefundRoute
@@ -208,6 +274,7 @@ export interface FileRoutesByTo {
   '/clients': typeof ClientsRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/expenses': typeof ExpensesRoute
+  '/invitations': typeof InvitationsRouteWithChildren
   '/invoices': typeof InvoicesRouteWithChildren
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
@@ -222,10 +289,18 @@ export interface FileRoutesByTo {
   '/staff': typeof StaffRoute
   '/work': typeof WorkRoute
   '/clients/$id': typeof ClientsIdRoute
+  '/i/$slug': typeof ISlugRoute
+  '/invitations/admin': typeof InvitationsAdminRoute
+  '/invitations/dashboard': typeof InvitationsDashboardRoute
+  '/invitations/editor': typeof InvitationsEditorRoute
   '/invoices/$id': typeof InvoicesIdRoute
   '/projects/$id': typeof ProjectsIdRoute
+  '/api/invitations/rsvp': typeof ApiInvitationsRsvpRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/public/invoices/$token': typeof PublicInvoicesTokenRoute
+  '/api/invitations/paystack/init': typeof ApiInvitationsPaystackInitRoute
+  '/api/invitations/paystack/verify': typeof ApiInvitationsPaystackVerifyRoute
+  '/api/invitations/paystack/webhook': typeof ApiInvitationsPaystackWebhookRoute
   '/api/public/paystack/health': typeof ApiPublicPaystackHealthRoute
   '/api/public/paystack/init': typeof ApiPublicPaystackInitRoute
   '/api/public/paystack/refund': typeof ApiPublicPaystackRefundRoute
@@ -238,6 +313,7 @@ export interface FileRoutesById {
   '/clients': typeof ClientsRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/expenses': typeof ExpensesRoute
+  '/invitations': typeof InvitationsRouteWithChildren
   '/invoices': typeof InvoicesRouteWithChildren
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
@@ -252,10 +328,18 @@ export interface FileRoutesById {
   '/staff': typeof StaffRoute
   '/work': typeof WorkRoute
   '/clients/$id': typeof ClientsIdRoute
+  '/i/$slug': typeof ISlugRoute
+  '/invitations/admin': typeof InvitationsAdminRoute
+  '/invitations/dashboard': typeof InvitationsDashboardRoute
+  '/invitations/editor': typeof InvitationsEditorRoute
   '/invoices/$id': typeof InvoicesIdRoute
   '/projects/$id': typeof ProjectsIdRoute
+  '/api/invitations/rsvp': typeof ApiInvitationsRsvpRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/public/invoices/$token': typeof PublicInvoicesTokenRoute
+  '/api/invitations/paystack/init': typeof ApiInvitationsPaystackInitRoute
+  '/api/invitations/paystack/verify': typeof ApiInvitationsPaystackVerifyRoute
+  '/api/invitations/paystack/webhook': typeof ApiInvitationsPaystackWebhookRoute
   '/api/public/paystack/health': typeof ApiPublicPaystackHealthRoute
   '/api/public/paystack/init': typeof ApiPublicPaystackInitRoute
   '/api/public/paystack/refund': typeof ApiPublicPaystackRefundRoute
@@ -269,6 +353,7 @@ export interface FileRouteTypes {
     | '/clients'
     | '/dashboard'
     | '/expenses'
+    | '/invitations'
     | '/invoices'
     | '/landing'
     | '/login'
@@ -283,10 +368,18 @@ export interface FileRouteTypes {
     | '/staff'
     | '/work'
     | '/clients/$id'
+    | '/i/$slug'
+    | '/invitations/admin'
+    | '/invitations/dashboard'
+    | '/invitations/editor'
     | '/invoices/$id'
     | '/projects/$id'
+    | '/api/invitations/rsvp'
     | '/api/public/health'
     | '/public/invoices/$token'
+    | '/api/invitations/paystack/init'
+    | '/api/invitations/paystack/verify'
+    | '/api/invitations/paystack/webhook'
     | '/api/public/paystack/health'
     | '/api/public/paystack/init'
     | '/api/public/paystack/refund'
@@ -298,6 +391,7 @@ export interface FileRouteTypes {
     | '/clients'
     | '/dashboard'
     | '/expenses'
+    | '/invitations'
     | '/invoices'
     | '/landing'
     | '/login'
@@ -312,10 +406,18 @@ export interface FileRouteTypes {
     | '/staff'
     | '/work'
     | '/clients/$id'
+    | '/i/$slug'
+    | '/invitations/admin'
+    | '/invitations/dashboard'
+    | '/invitations/editor'
     | '/invoices/$id'
     | '/projects/$id'
+    | '/api/invitations/rsvp'
     | '/api/public/health'
     | '/public/invoices/$token'
+    | '/api/invitations/paystack/init'
+    | '/api/invitations/paystack/verify'
+    | '/api/invitations/paystack/webhook'
     | '/api/public/paystack/health'
     | '/api/public/paystack/init'
     | '/api/public/paystack/refund'
@@ -327,6 +429,7 @@ export interface FileRouteTypes {
     | '/clients'
     | '/dashboard'
     | '/expenses'
+    | '/invitations'
     | '/invoices'
     | '/landing'
     | '/login'
@@ -341,10 +444,18 @@ export interface FileRouteTypes {
     | '/staff'
     | '/work'
     | '/clients/$id'
+    | '/i/$slug'
+    | '/invitations/admin'
+    | '/invitations/dashboard'
+    | '/invitations/editor'
     | '/invoices/$id'
     | '/projects/$id'
+    | '/api/invitations/rsvp'
     | '/api/public/health'
     | '/public/invoices/$token'
+    | '/api/invitations/paystack/init'
+    | '/api/invitations/paystack/verify'
+    | '/api/invitations/paystack/webhook'
     | '/api/public/paystack/health'
     | '/api/public/paystack/init'
     | '/api/public/paystack/refund'
@@ -357,6 +468,7 @@ export interface RootRouteChildren {
   ClientsRoute: typeof ClientsRouteWithChildren
   DashboardRoute: typeof DashboardRoute
   ExpensesRoute: typeof ExpensesRoute
+  InvitationsRoute: typeof InvitationsRouteWithChildren
   InvoicesRoute: typeof InvoicesRouteWithChildren
   LandingRoute: typeof LandingRoute
   LoginRoute: typeof LoginRoute
@@ -370,8 +482,13 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   StaffRoute: typeof StaffRoute
   WorkRoute: typeof WorkRoute
+  ISlugRoute: typeof ISlugRoute
+  ApiInvitationsRsvpRoute: typeof ApiInvitationsRsvpRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   PublicInvoicesTokenRoute: typeof PublicInvoicesTokenRoute
+  ApiInvitationsPaystackInitRoute: typeof ApiInvitationsPaystackInitRoute
+  ApiInvitationsPaystackVerifyRoute: typeof ApiInvitationsPaystackVerifyRoute
+  ApiInvitationsPaystackWebhookRoute: typeof ApiInvitationsPaystackWebhookRoute
   ApiPublicPaystackHealthRoute: typeof ApiPublicPaystackHealthRoute
   ApiPublicPaystackInitRoute: typeof ApiPublicPaystackInitRoute
   ApiPublicPaystackRefundRoute: typeof ApiPublicPaystackRefundRoute
@@ -407,6 +524,13 @@ declare module '@tanstack/react-router' {
       path: '/expenses'
       fullPath: '/expenses'
       preLoaderRoute: typeof ExpensesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invitations': {
+      id: '/invitations'
+      path: '/invitations'
+      fullPath: '/invitations'
+      preLoaderRoute: typeof InvitationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invoices': {
@@ -507,6 +631,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientsIdRouteImport
       parentRoute: typeof ClientsRoute
     }
+    '/i/$slug': {
+      id: '/i/$slug'
+      path: '/i/$slug'
+      fullPath: '/i/$slug'
+      preLoaderRoute: typeof ISlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invitations/admin': {
+      id: '/invitations/admin'
+      path: '/admin'
+      fullPath: '/invitations/admin'
+      preLoaderRoute: typeof InvitationsAdminRouteImport
+      parentRoute: typeof InvitationsRoute
+    }
+    '/invitations/dashboard': {
+      id: '/invitations/dashboard'
+      path: '/dashboard'
+      fullPath: '/invitations/dashboard'
+      preLoaderRoute: typeof InvitationsDashboardRouteImport
+      parentRoute: typeof InvitationsRoute
+    }
+    '/invitations/editor': {
+      id: '/invitations/editor'
+      path: '/editor'
+      fullPath: '/invitations/editor'
+      preLoaderRoute: typeof InvitationsEditorRouteImport
+      parentRoute: typeof InvitationsRoute
+    }
     '/invoices/$id': {
       id: '/invoices/$id'
       path: '/$id'
@@ -521,6 +673,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsIdRouteImport
       parentRoute: typeof ProjectsRoute
     }
+    '/api/invitations/rsvp': {
+      id: '/api/invitations/rsvp'
+      path: '/api/invitations/rsvp'
+      fullPath: '/api/invitations/rsvp'
+      preLoaderRoute: typeof ApiInvitationsRsvpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/health': {
       id: '/api/public/health'
       path: '/api/public/health'
@@ -533,6 +692,27 @@ declare module '@tanstack/react-router' {
       path: '/public/invoices/$token'
       fullPath: '/public/invoices/$token'
       preLoaderRoute: typeof PublicInvoicesTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/invitations/paystack/init': {
+      id: '/api/invitations/paystack/init'
+      path: '/api/invitations/paystack/init'
+      fullPath: '/api/invitations/paystack/init'
+      preLoaderRoute: typeof ApiInvitationsPaystackInitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/invitations/paystack/verify': {
+      id: '/api/invitations/paystack/verify'
+      path: '/api/invitations/paystack/verify'
+      fullPath: '/api/invitations/paystack/verify'
+      preLoaderRoute: typeof ApiInvitationsPaystackVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/invitations/paystack/webhook': {
+      id: '/api/invitations/paystack/webhook'
+      path: '/api/invitations/paystack/webhook'
+      fullPath: '/api/invitations/paystack/webhook'
+      preLoaderRoute: typeof ApiInvitationsPaystackWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/paystack/health': {
@@ -584,6 +764,22 @@ const ClientsRouteChildren: ClientsRouteChildren = {
 const ClientsRouteWithChildren =
   ClientsRoute._addFileChildren(ClientsRouteChildren)
 
+interface InvitationsRouteChildren {
+  InvitationsAdminRoute: typeof InvitationsAdminRoute
+  InvitationsDashboardRoute: typeof InvitationsDashboardRoute
+  InvitationsEditorRoute: typeof InvitationsEditorRoute
+}
+
+const InvitationsRouteChildren: InvitationsRouteChildren = {
+  InvitationsAdminRoute: InvitationsAdminRoute,
+  InvitationsDashboardRoute: InvitationsDashboardRoute,
+  InvitationsEditorRoute: InvitationsEditorRoute,
+}
+
+const InvitationsRouteWithChildren = InvitationsRoute._addFileChildren(
+  InvitationsRouteChildren,
+)
+
 interface InvoicesRouteChildren {
   InvoicesIdRoute: typeof InvoicesIdRoute
 }
@@ -613,6 +809,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientsRoute: ClientsRouteWithChildren,
   DashboardRoute: DashboardRoute,
   ExpensesRoute: ExpensesRoute,
+  InvitationsRoute: InvitationsRouteWithChildren,
   InvoicesRoute: InvoicesRouteWithChildren,
   LandingRoute: LandingRoute,
   LoginRoute: LoginRoute,
@@ -626,8 +823,13 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   StaffRoute: StaffRoute,
   WorkRoute: WorkRoute,
+  ISlugRoute: ISlugRoute,
+  ApiInvitationsRsvpRoute: ApiInvitationsRsvpRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   PublicInvoicesTokenRoute: PublicInvoicesTokenRoute,
+  ApiInvitationsPaystackInitRoute: ApiInvitationsPaystackInitRoute,
+  ApiInvitationsPaystackVerifyRoute: ApiInvitationsPaystackVerifyRoute,
+  ApiInvitationsPaystackWebhookRoute: ApiInvitationsPaystackWebhookRoute,
   ApiPublicPaystackHealthRoute: ApiPublicPaystackHealthRoute,
   ApiPublicPaystackInitRoute: ApiPublicPaystackInitRoute,
   ApiPublicPaystackRefundRoute: ApiPublicPaystackRefundRoute,
