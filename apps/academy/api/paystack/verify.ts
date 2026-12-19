@@ -1,16 +1,20 @@
-export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== "GET") return Response.json({ error: "Method not allowed" }, { status: 405 });
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+
+export default async function handler(request: VercelRequest, response: VercelResponse) {
+  if (request.method !== "GET") return response.status(405).json({ error: "Method not allowed" });
   const secret = process.env.PAYSTACK_SECRET_KEY;
-  if (!secret) return Response.json({ error: "Payment provider is not configured" }, { status: 503 });
-  const reference = new URL(request.url).searchParams.get("reference");
-  if (!reference) return Response.json({ error: "Payment reference is required" }, { status: 400 });
+  if (!secret) return response.status(503).json({ error: "Payment provider is not configured" });
+  const reference = request.query.reference;
+  if (typeof reference !== "string" || !reference) {
+    return response.status(400).json({ error: "Payment reference is required" });
+  }
 
   const paystackResponse = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
     headers: { Authorization: `Bearer ${secret}` },
   });
   const result = await paystackResponse.json();
-  if (!paystackResponse.ok) return Response.json({ error: result.message ?? "Unable to verify payment" }, { status: 502 });
-  return Response.json({
+  if (!paystackResponse.ok) return response.status(502).json({ error: result.message ?? "Unable to verify payment" });
+  return response.status(200).json({
     status: result.data?.status,
     reference: result.data?.reference,
     amount: result.data?.amount ? result.data.amount / 100 : null,

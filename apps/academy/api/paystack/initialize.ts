@@ -1,11 +1,13 @@
-export default async function handler(request: Request): Promise<Response> {
-  if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
-  const secret = process.env.PAYSTACK_SECRET_KEY;
-  if (!secret) return Response.json({ error: "Payment provider is not configured" }, { status: 503 });
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 
-  const body = await request.json() as { email?: string; amount?: number; reference?: string };
-  if (!body.email || !body.amount || body.amount <= 0) {
-    return Response.json({ error: "Email and a positive amount are required" }, { status: 400 });
+export default async function handler(request: VercelRequest, response: VercelResponse) {
+  if (request.method !== "POST") return response.status(405).json({ error: "Method not allowed" });
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) return response.status(503).json({ error: "Payment provider is not configured" });
+
+  const body = request.body as { email?: string; amount?: number; reference?: string };
+  if (!body?.email || !body.amount || body.amount <= 0) {
+    return response.status(400).json({ error: "Email and a positive amount are required" });
   }
 
   const callbackUrl = `${process.env.ACADEMY_PUBLIC_URL ?? "https://academy.bargazalandsonstechs.me"}/payment/callback`;
@@ -21,6 +23,6 @@ export default async function handler(request: Request): Promise<Response> {
     }),
   });
   const result = await paystackResponse.json();
-  if (!paystackResponse.ok) return Response.json({ error: result.message ?? "Unable to initialize payment" }, { status: 502 });
-  return Response.json(result.data);
+  if (!paystackResponse.ok) return response.status(502).json({ error: result.message ?? "Unable to initialize payment" });
+  return response.status(200).json(result.data);
 }
