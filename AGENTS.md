@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep academy data isolated under `academy_*` objects; store academy roles in a dedicated `academy_user_roles` table and user identifiers as plain UUIDs so academy access remains separate from account profiles.

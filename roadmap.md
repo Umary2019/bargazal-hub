@@ -9,3 +9,4 @@
 - [x] Apply required package security update and verify preview health.
 - [x] Remove invitation pages, APIs, feature code, worker, tests, and documentation.
 - [x] Check invitation records, schema objects, storage buckets, and access rules; none existed in Lovable Cloud.
+- [ ] Inspect and run the user's attached SQL against Lovable Cloud if safe and supported.
