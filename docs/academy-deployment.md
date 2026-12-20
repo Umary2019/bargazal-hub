@@ -32,8 +32,10 @@ Deployment and DNS changes require account access and explicit authorization. No
 ## Environment variables
 
 Apply `supabase/migrations/20261219000000_academy_foundation.sql` and then
-`supabase/migrations/20261220000000_academy_roles_and_payments.sql` to the Academy
-Supabase project before deploying. Academy roles are isolated in
+`supabase/migrations/20261220000000_academy_roles_and_payments.sql` and
+`supabase/migrations/20261220000001_academy_lesson_progress.sql` and
+`supabase/migrations/20261220000002_academy_cohorts.sql` to the Academy Supabase
+project before deploying. Academy roles are isolated in
 `academy_user_roles`; grant the initial administrator role from the Supabase SQL
 Editor after creating the account:
 
