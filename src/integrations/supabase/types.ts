@@ -14,6 +14,309 @@ export type Database = {
   }
   public: {
     Tables: {
+      academy_applications: {
+        Row: {
+          applicant_id: string | null
+          course_id: string
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          payment_reference: string | null
+          payment_status: Database["public"]["Enums"]["academy_payment_status"]
+          phone: string
+          status: Database["public"]["Enums"]["academy_application_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_id?: string | null
+          course_id: string
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          payment_reference?: string | null
+          payment_status?: Database["public"]["Enums"]["academy_payment_status"]
+          phone: string
+          status?: Database["public"]["Enums"]["academy_application_status"]
+          updated_at?: string
+        }
+        Update: {
+          applicant_id?: string | null
+          course_id?: string
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          payment_reference?: string | null
+          payment_status?: Database["public"]["Enums"]["academy_payment_status"]
+          phone?: string
+          status?: Database["public"]["Enums"]["academy_application_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_applications_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "academy_courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_assessment_submissions: {
+        Row: {
+          assessment_id: string
+          id: string
+          score: number | null
+          student_id: string
+          submission: string | null
+          submitted_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assessment_id: string
+          id?: string
+          score?: number | null
+          student_id: string
+          submission?: string | null
+          submitted_at?: string
+        }
+        Update: {
+          assessment_id?: string
+          id?: string
+          score?: number | null
+          student_id?: string
+          submission?: string | null
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_assessment_submissions_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "academy_assessments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_assessments: {
+        Row: {
+          course_id: string
+          created_at: string
+          due_at: string | null
+          id: string
+          instructions: string | null
+          lesson_id: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          created_at?: string
+          due_at?: string | null
+          id?: string
+          instructions?: string | null
+          lesson_id?: string | null
+          title: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          due_at?: string | null
+          id?: string
+          instructions?: string | null
+          lesson_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_assessments_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "academy_courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "academy_assessments_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "academy_lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_attendance: {
+        Row: {
+          attended: boolean
+          id: string
+          lesson_id: string
+          recorded_at: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attended?: boolean
+          id?: string
+          lesson_id: string
+          recorded_at?: string
+          student_id: string
+        }
+        Update: {
+          attended?: boolean
+          id?: string
+          lesson_id?: string
+          recorded_at?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_attendance_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "academy_lessons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_courses: {
+        Row: {
+          created_at: string
+          description: string
+          duration_weeks: number
+          fee_minor: number
+          id: string
+          is_published: boolean
+          slug: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          duration_weeks: number
+          fee_minor?: number
+          id?: string
+          is_published?: boolean
+          slug: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          duration_weeks?: number
+          fee_minor?: number
+          id?: string
+          is_published?: boolean
+          slug?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      academy_enrolments: {
+        Row: {
+          course_id: string
+          created_at: string
+          id: string
+          progress_percent: number
+          status: Database["public"]["Enums"]["academy_enrolment_status"]
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          created_at?: string
+          id?: string
+          progress_percent?: number
+          status?: Database["public"]["Enums"]["academy_enrolment_status"]
+          student_id: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          id?: string
+          progress_percent?: number
+          status?: Database["public"]["Enums"]["academy_enrolment_status"]
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_enrolments_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "academy_courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_lessons: {
+        Row: {
+          content: string | null
+          course_id: string
+          created_at: string
+          id: string
+          is_published: boolean
+          sort_order: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string | null
+          course_id: string
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          sort_order?: number
+          title: string
+        }
+        Update: {
+          content?: string | null
+          course_id?: string
+          created_at?: string
+          id?: string
+          is_published?: boolean
+          sort_order?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "academy_lessons_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "academy_courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      academy_profiles: {
+        Row: {
+          created_at: string
+          full_name: string | null
+          id: string
+          phone: string | null
+          role: Database["public"]["Enums"]["academy_role"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          full_name?: string | null
+          id: string
+          phone?: string | null
+          role?: Database["public"]["Enums"]["academy_role"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          role?: Database["public"]["Enums"]["academy_role"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       activity_log: {
         Row: {
           action: string
@@ -24,6 +327,7 @@ export type Database = {
           entity_type: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -65,6 +369,7 @@ export type Database = {
           website: string | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           bank_account_name?: string | null
@@ -126,6 +431,7 @@ export type Database = {
           whatsapp: string | null
           whatsapp_e164: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           approval_status?: string
@@ -178,6 +484,7 @@ export type Database = {
           updated_at: string
           vendor: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -217,6 +524,7 @@ export type Database = {
           total: number | null
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description: string
@@ -224,7 +532,7 @@ export type Database = {
           invoice_id: string
           quantity?: number
           service_id?: string | null
-          total?: number | null
+          total?: never
           unit_price?: number
         }
         Update: {
@@ -234,7 +542,7 @@ export type Database = {
           invoice_id?: string
           quantity?: number
           service_id?: string | null
-          total?: number | null
+          total?: never
           unit_price?: number
         }
         Relationships: [
@@ -264,6 +572,7 @@ export type Database = {
           revoked_at: string | null
           token: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -311,9 +620,10 @@ export type Database = {
           total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number
-          balance?: number | null
+          balance?: never
           client_id: string
           created_at?: string
           discount?: number
@@ -331,7 +641,7 @@ export type Database = {
         }
         Update: {
           amount_paid?: number
-          balance?: number | null
+          balance?: never
           client_id?: string
           created_at?: string
           discount?: number
@@ -376,6 +686,7 @@ export type Database = {
           recipient: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           channel: string
           created_at?: string
@@ -419,6 +730,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -457,6 +769,7 @@ export type Database = {
           void_reason: string | null
           voided_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           client_id: string
@@ -528,6 +841,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           authorization_url?: string | null
@@ -596,6 +910,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approval_status?: string
           created_at?: string
@@ -632,6 +947,7 @@ export type Database = {
           storage_path: string
           uploaded_by: string | null
         }
+        ComputedFields: never
         Insert: {
           content_type?: string | null
           created_at?: string
@@ -681,6 +997,7 @@ export type Database = {
           sender_name: string
           sender_role: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -721,6 +1038,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -767,6 +1085,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           client_id: string
@@ -819,6 +1138,7 @@ export type Database = {
           quantity: number
           service_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -864,6 +1184,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -933,10 +1254,11 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number
           assigned_staff_id?: string | null
-          balance?: number | null
+          balance?: never
           budget?: number
           client_id: string
           created_at?: string
@@ -965,7 +1287,7 @@ export type Database = {
         Update: {
           amount_paid?: number
           assigned_staff_id?: string | null
-          balance?: number | null
+          balance?: never
           budget?: number
           client_id?: string
           created_at?: string
@@ -1019,6 +1341,7 @@ export type Database = {
           total: number | null
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description: string
@@ -1026,7 +1349,7 @@ export type Database = {
           quantity?: number
           quote_id: string
           service_id?: string | null
-          total?: number | null
+          total?: never
           unit_price?: number
         }
         Update: {
@@ -1036,7 +1359,7 @@ export type Database = {
           quantity?: number
           quote_id?: string
           service_id?: string | null
-          total?: number | null
+          total?: never
           unit_price?: number
         }
         Relationships: [
@@ -1065,6 +1388,7 @@ export type Database = {
           quote_id: string
           to_status: Database["public"]["Enums"]["quote_status"]
         }
+        ComputedFields: never
         Insert: {
           changed_by?: string | null
           created_at?: string
@@ -1108,6 +1432,7 @@ export type Database = {
           total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -1166,6 +1491,7 @@ export type Database = {
           slug: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -1200,6 +1526,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           budget?: number
@@ -1269,6 +1596,7 @@ export type Database = {
           status: Database["public"]["Enums"]["service_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           created_at?: string
@@ -1314,6 +1642,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1340,6 +1669,7 @@ export type Database = {
           unread_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_staff_id?: string | null
           client_id: string
@@ -1389,6 +1719,7 @@ export type Database = {
           sent_by: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           client_id: string
@@ -1449,6 +1780,7 @@ export type Database = {
           source: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           channel?: string
           client_id: string
@@ -1484,6 +1816,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      academy_role: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Enums"]["academy_role"]
+      }
       accept_project_delivery: {
         Args: { _feedback?: string; _project_id: string }
         Returns: undefined
@@ -1496,7 +1832,7 @@ export type Database = {
         Args: { _approved: boolean; _user_id: string }
         Returns: undefined
       }
-      bargazal_health_check: { Args: never; Returns: Json }
+      bargazal_health_check: { Args: Record<PropertyKey, never>; Returns: Json }
       cancel_service_request: {
         Args: { _request_id: string }
         Returns: undefined
@@ -1506,7 +1842,7 @@ export type Database = {
         Args: { _invoice_id: string }
         Returns: string
       }
-      current_client_id: { Args: never; Returns: string }
+      current_client_id: { Args: Record<PropertyKey, never>; Returns: string }
       finalize_client_registration: {
         Args: {
           _address: string
@@ -1522,7 +1858,7 @@ export type Database = {
         Returns: string
       }
       get_my_client: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           address: string | null
           approval_status: string
@@ -1567,7 +1903,7 @@ export type Database = {
         Returns: Json
       }
       is_admin: { Args: { _user_id?: string }; Returns: boolean }
-      is_approved_client: { Args: never; Returns: boolean }
+      is_approved_client: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff_or_admin: { Args: { _user_id?: string }; Returns: boolean }
       mark_paystack_failed: {
         Args: { _raw: Json; _reference: string; _status: string }
@@ -1657,6 +1993,20 @@ export type Database = {
       }
     }
     Enums: {
+      academy_application_status:
+        | "draft"
+        | "submitted"
+        | "under_review"
+        | "accepted"
+        | "rejected"
+      academy_enrolment_status: "pending" | "active" | "completed" | "withdrawn"
+      academy_payment_status:
+        | "not_started"
+        | "pending"
+        | "paid"
+        | "failed"
+        | "refunded"
+      academy_role: "student" | "instructor" | "admin"
       app_role: "admin" | "staff" | "client"
       invoice_status:
         | "Draft"
@@ -1818,6 +2168,22 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      academy_application_status: [
+        "draft",
+        "submitted",
+        "under_review",
+        "accepted",
+        "rejected",
+      ],
+      academy_enrolment_status: ["pending", "active", "completed", "withdrawn"],
+      academy_payment_status: [
+        "not_started",
+        "pending",
+        "paid",
+        "failed",
+        "refunded",
+      ],
+      academy_role: ["student", "instructor", "admin"],
       app_role: ["admin", "staff", "client"],
       invoice_status: [
         "Draft",
