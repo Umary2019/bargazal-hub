@@ -115,3 +115,8 @@ begin
   return new;
 end;
 $$;
+
+drop trigger if exists academy_application_paid_enrolment on public.academy_applications;
+create trigger academy_application_paid_enrolment
+after insert or update of status, payment_status, cohort_id on public.academy_applications
+for each row execute function public.academy_activate_paid_enrolment();
