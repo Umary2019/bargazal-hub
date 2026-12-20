@@ -16,7 +16,7 @@ if (!existsSync(resolve(academy, "node_modules"))) {
 execFileSync("npm", ["run", "build"], {
   cwd: academy,
   stdio: "inherit",
-  env: process.env,
+  env: { ...process.env, VITE_ACADEMY_BASE: "/academy/" },
 });
 
 rmSync(destination, { recursive: true, force: true });

@@ -31,4 +31,52 @@ Deployment and DNS changes require account access and explicit authorization. No
 
 ## Environment variables
 
-Copy `.env.example` only if Supabase integration is configured. `VITE_*` values are public. Never put a Supabase service-role key or other secret in a `VITE_*` variable.
+Apply `supabase/migrations/20261219000000_academy_foundation.sql` and then
+`supabase/migrations/20261220000000_academy_roles_and_payments.sql` to the Academy
+Supabase project before deploying. Academy roles are isolated in
+`academy_user_roles`; grant the initial administrator role from the Supabase SQL
+Editor after creating the account:
+
+```sql
+insert into public.academy_user_roles (user_id, role)
+select id, 'admin'
+from auth.users
+where email = 'admin@example.com'
+on conflict (user_id) do update set role = excluded.role;
+```
+
+Provision instructors in the same role table, then assign each instructor to
+their courses (both steps require the Academy administrator's database access):
+
+```sql
+insert into public.academy_user_roles (user_id, role)
+select id, 'instructor'
+from auth.users
+where email = 'instructor@example.com'
+on conflict (user_id) do update set role = excluded.role;
+
+insert into public.academy_course_instructors (course_id, instructor_id)
+select c.id, u.id
+from public.academy_courses c
+join auth.users u on u.email = 'instructor@example.com'
+where c.slug = 'web-development'
+on conflict do nothing;
+```
+
+Configure these variables in the Academy Vercel project:
+
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the browser client.
+- The standalone Academy build uses the domain root by default; the parent Hub
+  build explicitly compiles it under `/academy/`.
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for server-only payment
+  initialization, verification, and settlement.
+- `PAYSTACK_SECRET_KEY` for the Paystack server API. Use a test secret key until
+  test-mode payment and webhook settlement have been validated.
+- `ACADEMY_PUBLIC_URL` set to the canonical Academy origin, for example
+  `https://academy.bargazalandsonstechs.me`.
+
+In the Paystack dashboard, configure the webhook URL as
+`https://academy.bargazalandsonstechs.me/api/paystack/webhook`. The webhook
+handler verifies Paystack's signature and checks the stored reference, amount,
+currency, and application before settling a payment. Never put a service-role
+key or Paystack secret in a `VITE_*` variable or commit either secret.
