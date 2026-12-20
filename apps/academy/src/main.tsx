@@ -27,10 +27,83 @@ const programmes: Programme[] = [
   { slug: "cybersecurity-fundamentals", shortTitle: "Cybersecurity", title: "Cybersecurity Fundamentals", description: "Understand digital threats and develop the foundations of secure systems.", weeks: 8, level: "Beginner", tone: "purple", icon: ShieldCheck },
 ];
 
+type AcademyCourse = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  duration_weeks: number;
+  fee_minor: number;
+};
+
+function fallbackCourses(): AcademyCourse[] {
+  return programmes.map(programme => ({
+    id: programme.slug,
+    slug: programme.slug,
+    title: programme.title,
+    description: programme.description,
+    duration_weeks: programme.weeks,
+    fee_minor: 0,
+  }));
+}
+
+function coursePresentation(course: AcademyCourse): Programme {
+  const knownProgramme = programmes.find(programme => programme.slug === course.slug);
+  return {
+    slug: course.slug,
+    title: course.title,
+    shortTitle: knownProgramme?.shortTitle ?? course.title,
+    description: course.description,
+    weeks: course.duration_weeks,
+    level: knownProgramme?.level ?? "All levels",
+    tone: knownProgramme?.tone ?? "blue",
+    icon: knownProgramme?.icon ?? BookOpen,
+  };
+}
+
+function usePublishedCourses() {
+  const [courses, setCourses] = useState<AcademyCourse[]>(supabase ? [] : fallbackCourses());
+  const [loading, setLoading] = useState(Boolean(supabase));
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let active = true;
+    const load = async () => {
+      const { data, error: queryError } = await client.from("academy_courses")
+        .select("id,slug,title,description,duration_weeks,fee_minor")
+        .eq("is_published", true)
+        .order("title");
+      if (queryError) throw queryError;
+      if (active) setCourses((data ?? []) as AcademyCourse[]);
+    };
+    void load()
+      .catch(reason => {
+        if (active) {
+          setCourses([]);
+          setError(errorMessage(reason, "Unable to load Academy courses."));
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  return { courses, loading, error };
+}
+
 function go(path: string) {
   history.pushState({}, "", path);
   dispatchEvent(new PopStateEvent("popstate"));
   scrollTo({ top: 0 });
+}
+
+function errorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return fallback;
 }
 
 function Link({ to, children, className = "" }: { to: string; children: React.ReactNode; className?: string }) {
@@ -66,11 +139,19 @@ function Header({ transparent = false }: { transparent?: boolean }) {
 }
 
 function Footer() {
+  const [newsletterEmail,setNewsletterEmail]=useState("");
+  const [newsletterLink,setNewsletterLink]=useState("");
+  const subscribe=(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    const link=`mailto:contact@bargazal.com?subject=${encodeURIComponent("Bargazal Tech Academy email updates")}&body=${encodeURIComponent(`Please add ${newsletterEmail.trim()} to the Academy email updates list.`)}`;
+    setNewsletterLink(link);
+    location.href=link;
+  };
   return <footer className="site-footer"><div className="footer-inner">
     <div className="footer-brand"><Brand inverse /><p>Practical technology education for ambitious learners.</p></div>
     <div><b>Academy</b><Link to="/courses">Courses</Link><Link to="/apply">Admissions</Link><Link to="/about">About us</Link></div>
     <div><b>Resources</b><Link to="/resources">Articles</Link><Link to="/contact">Support</Link><Link to="/login">Student portal</Link></div>
-    <div className="newsletter"><b>Stay in the loop</b><p>Get course updates and academy news.</p><div><input aria-label="Email address" placeholder="Email address" /><button aria-label="Subscribe"><ArrowRight /></button></div></div>
+    <div className="newsletter"><b>Stay in the loop</b><p>Request course updates by email.</p><form onSubmit={subscribe}><div><input aria-label="Email address" type="email" placeholder="Email address" value={newsletterEmail} onChange={event=>setNewsletterEmail(event.target.value)} required /><button type="submit" aria-label="Request email updates"><ArrowRight /></button></div></form>{newsletterLink&&<small>Your email app should open. <a href={newsletterLink}>Open the request if it did not.</a></small>}</div>
   </div><div className="footer-bottom"><span>© {new Date().getFullYear()} Bargazal and Sons Tech Solutions</span><span>Privacy · Terms</span></div></footer>;
 }
 
@@ -83,64 +164,129 @@ function CourseVisual({ course, large = false }: { course: Programme; large?: bo
   return <div className={`course-visual ${course.tone} ${large ? "large" : ""}`}><div className="visual-grid" /><Icon size={large ? 64 : 38} /></div>;
 }
 
+function CourseCards({ courses }: { courses: AcademyCourse[] }) {
+  return <div className="programme-grid">{courses.map(course => {
+    const presentation = coursePresentation(course);
+    return <article className="programme-card" key={course.id}>
+      <CourseVisual course={presentation} />
+      <div className="programme-content">
+        <h3>{course.title}</h3>
+        <p>{course.description}</p>
+        <div className="programme-meta">
+          <span><Clock3 /> {course.duration_weeks} weeks</span>
+          <span>{presentation.level}</span>
+        </div>
+        <Link to={`/courses/${course.slug}`}>View programme <ChevronRight /></Link>
+      </div>
+    </article>;
+  })}</div>;
+}
+
 function Home() {
+  const { courses, loading: coursesLoading, error: coursesError } = usePublishedCourses();
   return <Shell transparentHeader>
     <section className="hero"><div className="hero-art"><div className="hero-code"><span /><span /><span /><i /><i /><i /></div></div><div className="hero-overlay" />
       <div className="hero-inner"><div className="hero-copy"><div className="hero-kicker"><span /> Learn • Build • Grow</div><h1>Build in-demand skills.<br /><em>Shape your future.</em></h1><p>Practical, mentor-led technology training built around real projects and the skills modern teams need.</p><div className="hero-actions"><Link to="/apply" className="button primary">Start learning <ArrowRight /></Link><Link to="/courses" className="button secondary">Explore courses</Link></div></div></div>
     </section>
     <section className="trust-bar" aria-label="Academy highlights">{[["1,000+", "Learners target"], ["4.9/5", "Learner experience"], ["100%", "Hands-on learning"], ["Career", "Ready pathways"]].map(([value,label]) => <div key={value}><strong>{value}</strong><span>{label}</span></div>)}</section>
-    <section className="section programmes-section"><div className="container"><div className="section-heading"><span>FIRST INTAKE</span><h2>Choose your learning path</h2><p>Focused programmes designed to take you from fundamentals to confident, applied skills.</p></div><div className="programme-grid">{programmes.map((programme) => <article className="programme-card" key={programme.slug}><CourseVisual course={programme} /><div className="programme-content"><h3>{programme.title}</h3><p>{programme.description}</p><div className="programme-meta"><span><Clock3 /> {programme.weeks} weeks</span><span>{programme.level}</span></div><Link to={`/courses/${programme.slug}`}>View programme <ChevronRight /></Link></div></article>)}</div></div></section>
+    <section className="section programmes-section"><div className="container"><div className="section-heading"><span>FIRST INTAKE</span><h2>Choose your learning path</h2><p>Focused programmes designed to take you from fundamentals to confident, applied skills.</p></div>{coursesError?<p className="form-error">{coursesError}</p>:coursesLoading?<p>Loading courses...</p>:courses.length?<CourseCards courses={courses}/>:<p>No courses are currently available.</p>}</div></section>
     <section className="why-section"><div className="container why-grid"><div><span className="eyebrow">WHY CHOOSE US</span><h2>Education that creates real capability.</h2><p>Learn in a supportive environment where concepts, projects and professional habits come together.</p><Link to="/apply" className="button light">Join the first intake <ArrowRight /></Link></div><div className="benefit-grid">{["Practical, project-led learning","Expert and accessible instructors","Flexible online and on-site options","Recognized programme certification","Career and portfolio guidance"].map((benefit)=><span key={benefit}><CircleCheck />{benefit}</span>)}</div></div></section>
   </Shell>;
 }
 
 function Courses() {
-  return <Shell><section className="page-hero"><div className="container"><span>ACADEMY PROGRAMMES</span><h1>Courses built for momentum</h1><p>Explore focused, practical pathways for learners at the beginning of their technology journey.</p></div></section><section className="section"><div className="container programme-grid">{programmes.map((programme)=><article className="programme-card" key={programme.slug}><CourseVisual course={programme} /><div className="programme-content"><h3>{programme.title}</h3><p>{programme.description}</p><div className="programme-meta"><span><Clock3 /> {programme.weeks} weeks</span><span>{programme.level}</span></div><Link to={`/courses/${programme.slug}`}>View programme <ChevronRight /></Link></div></article>)}</div></section></Shell>;
+  const { courses, loading, error } = usePublishedCourses();
+  return <Shell>
+    <section className="page-hero"><div className="container"><span>ACADEMY PROGRAMMES</span><h1>Courses built for momentum</h1><p>Explore focused, practical pathways for learners at the beginning of their technology journey.</p></div></section>
+    <section className="section"><div className="container">
+      {error?<p className="form-error">{error}</p>:loading?<p>Loading courses...</p>:courses.length?<CourseCards courses={courses}/>:<p>No courses are currently available.</p>}
+    </div></section>
+  </Shell>;
 }
 
 function CoursePage({slug}:{slug:string}) {
-  const course=programmes.find(p=>p.slug===slug) ?? programmes[1];
-  return <Shell><section className={`course-hero ${course.tone}`}><div className="container"><span>ACADEMY COURSE</span><h1>{course.title}</h1><p>{course.description}</p><div className="course-facts"><span><Clock3 /> {course.weeks} weeks</span><span><Award /> Certificate included</span></div><Link to={`/apply?course=${course.slug}`} className="button primary">Enroll now <ArrowRight /></Link></div></section><section className="section course-detail"><div className="container"><div><span className="eyebrow">COURSE OUTCOME</span><h2>What you'll learn</h2>{["Core concepts and practical foundations","Modern tools and professional workflows","Hands-on projects and guided practice","Portfolio-ready applied work"].map(item=> <p className="check-row" key={item}><CircleCheck />{item}</p>)}</div><aside><b>Course highlights</b><p><CalendarDays /> {course.weeks} week programme</p><p><Clock3 /> 60 contact hours</p><p><Award /> Certificate included</p></aside></div></section></Shell>;
+  const { courses, loading, error } = usePublishedCourses();
+  const course = courses.find(item => item.slug === slug);
+  if (loading) return <Shell><section className="success-state"><p>Loading course details...</p></section></Shell>;
+  if (error || !course) return <Shell><section className="success-state">
+    <h1>{error ? "Courses unavailable" : "Course not found"}</h1>
+    {error&&<p className="form-error">{error}</p>}
+    {!error&&<p>This course is unpublished or no longer available.</p>}
+    <Link to="/courses" className="button primary">Browse courses</Link>
+  </section></Shell>;
+  const presentation = coursePresentation(course);
+  return <Shell><section className={`course-hero ${presentation.tone}`}><div className="container"><span>ACADEMY COURSE</span><h1>{course.title}</h1><p>{course.description}</p><div className="course-facts"><span><Clock3 /> {course.duration_weeks} weeks</span><span><Award /> Certificate included</span></div><Link to={`/apply?course=${course.slug}`} className="button primary">Enroll now <ArrowRight /></Link></div></section><section className="section course-detail"><div className="container"><div><span className="eyebrow">COURSE OUTCOME</span><h2>What you'll learn</h2>{["Core concepts and practical foundations","Modern tools and professional workflows","Hands-on projects and guided practice","Portfolio-ready applied work"].map(item=> <p className="check-row" key={item}><CircleCheck />{item}</p>)}</div><aside><b>Course highlights</b><p><CalendarDays /> {course.duration_weeks} week programme</p><p><Clock3 /> 60 contact hours</p><p><Award /> Certificate included</p></aside></div></section></Shell>;
 }
 
 function Apply() {
   type CohortOption={id:string;name:string;starts_on:string};
   const [submitted,setSubmitted]=useState(false);
   const [error,setError]=useState("");
+  const [cohortWarning,setCohortWarning]=useState("");
   const [paymentError,setPaymentError]=useState("");
   const [paymentLoading,setPaymentLoading]=useState(false);
   const [applicationId,setApplicationId]=useState("");
   const [signedInEmail,setSignedInEmail]=useState("");
   const courseSlug=new URLSearchParams(location.search).get("course")??"web-development";
-  const selectedCourse=programmes.find(programme=>programme.slug===courseSlug)??programmes[1];
+  const [course,setCourse]=useState<AcademyCourse|null>(null);
   const [courseFee,setCourseFee]=useState<number|null>(null);
   const [courseId,setCourseId]=useState("");
   const [cohorts,setCohorts]=useState<CohortOption[]>([]);
   const [cohortId,setCohortId]=useState("");
+  const [cohortSupportAvailable,setCohortSupportAvailable]=useState(false);
+  const selectedCourse=course?coursePresentation(course):programmes.find(programme=>programme.slug===courseSlug)??{
+    slug:courseSlug,title:"Selected course",shortTitle:"Selected course",description:"",weeks:0,level:"",tone:"blue",icon:BookOpen,
+  };
   useEffect(()=>{
     const client=supabase;
-    if(!client)return;
     let active=true;
+    setCohorts([]);
+    setCohortId("");
+    setCohortSupportAvailable(false);
     const load=async()=>{
+      if(!client)throw new Error("Academy applications require the configured Academy account and database.");
       const {data:course,error:courseError}=await client.from("academy_courses")
-        .select("id,fee_minor").eq("slug",selectedCourse.slug).maybeSingle();
+        .select("id,slug,title,description,duration_weeks,fee_minor")
+        .eq("slug",courseSlug)
+        .eq("is_published",true)
+        .maybeSingle();
       if(courseError)throw courseError;
-      if(!course)throw new Error("This course is not currently available for applications.");
-      const {data:cohortData,error:cohortError}=await client.from("academy_cohorts")
-        .select("id,name,starts_on").eq("course_id",course.id).eq("status","open").order("starts_on");
-      if(cohortError)throw cohortError;
-      const {data:authData,error:authError}=await client.auth.getUser();
-      if(authError){setError(authError.message);return;}
+      if(!course)throw new Error("This course is unpublished or no longer available for applications.");
       if(!active)return;
+      setCourse(course as AcademyCourse);
       setCourseId(course.id);
       setCourseFee(course.fee_minor);
-      setCohorts((cohortData??[]) as CohortOption[]);
+      setError("");
+
+      const {data:cohortData,error:cohortError}=await client.from("academy_cohorts")
+        .select("id,name,starts_on")
+        .eq("course_id",course.id)
+        .eq("status","open")
+        .order("starts_on");
+      if(!active)return;
+      if(cohortError){
+        setCohorts([]);
+        setCohortSupportAvailable(false);
+        setCohortWarning(`Intake selection is unavailable: ${cohortError.message}`);
+      }else{
+        setCohorts((cohortData??[]) as CohortOption[]);
+        setCohortSupportAvailable(true);
+        setCohortWarning("");
+      }
+      const {data:authData,error:authError}=await client.auth.getUser();
+      if(authError)throw authError;
+      if(!active)return;
       setCohortId("");
       setSignedInEmail(authData.user?.email??"");
     };
-    void load().catch(e=>{if(active)setError(e instanceof Error?e.message:"Unable to load application options.");});
+    setError("");
+    setCohortWarning("");
+    setCourse(null);
+    setCourseId("");
+    setCourseFee(null);
+    void load().catch(e=>{if(active)setError(errorMessage(e,"Unable to load application options."));});
     return ()=>{active=false;};
-  },[selectedCourse.slug]);
+  },[courseSlug]);
   const startPayment=async()=>{
     setPaymentLoading(true); setPaymentError("");
     try {
@@ -148,6 +294,9 @@ function Apply() {
       if(authError)throw authError;
       if(!authData.session)throw new Error("Sign in again before continuing to payment.");
       const response=await fetch("/api/paystack/initialize",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${authData.session.access_token}`},body:JSON.stringify({applicationId})});
+      if(!response.headers.get("content-type")?.includes("application/json")){
+        throw new Error("Payment service is not available on this deployment. Please contact the Academy.");
+      }
       const data=await response.json();
       if(!response.ok) throw new Error(data.error ?? "Unable to initialize payment");
       if(data.authorization_url) window.location.assign(data.authorization_url); else throw new Error("Payment authorization URL was not returned.");
@@ -170,14 +319,14 @@ function Apply() {
       email:authData.user.email??String(data.get("email")??""),
       phone:String(data.get("phone")??""),
       course_id:courseId,
-      cohort_id:String(data.get("cohortId")??"")||null,
+      ...(cohortSupportAvailable?{cohort_id:String(data.get("cohortId")??"")||null}:{}),
     });
     if(insertError){setError(insertError.message);return;}
     setApplicationId(id);
     setSubmitted(true);
   };
   if(submitted)return <Shell><section className="success-state"><CircleCheck /><h1>Application received</h1><p>Your application is recorded. Continue to secure Paystack checkout for the course fee of ₦{((courseFee??0)/100).toLocaleString()}.</p>{paymentError&&<p className="form-error">{paymentError}</p>}<button className="button primary" type="button" onClick={startPayment} disabled={paymentLoading}>{paymentLoading?"Opening Paystack...":"Proceed to payment"} <ArrowRight /></button></section></Shell>;
-  return <Shell><section className="apply-page"><div className="container"><div className="apply-progress"><span className="active">1 Apply</span><i /><span>2 Pay</span><i /><span>3 Confirm</span></div><div className="apply-heading"><span>ADMISSIONS</span><h1>Apply for your course</h1><p>Take the first step towards a brighter future.</p></div><div className="application-layout"><form onSubmit={submit}><h2>Student information</h2><label>Full name *<input name="fullName" autoComplete="name" required /></label><label>Academy account email *<input name="email" type="email" autoComplete="email" value={signedInEmail} readOnly required /></label><label>Phone number *<input name="phone" type="tel" autoComplete="tel" required /></label><label>Intake<select name="cohortId" value={cohortId} onChange={event=>setCohortId(event.target.value)}><option value="">Assign me to the next available intake</option>{cohorts.map(cohort=><option key={cohort.id} value={cohort.id}>{cohort.name} · Starts {new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</option>)}</select></label>{!cohorts.length&&courseId&&<small>No open intakes yet. Admissions can assign your cohort after review.</small>}{!supabase&&<p className="form-error">Academy applications are unavailable until the database is configured.</p>}{error&&<p className="form-error">{error}</p>}{supabase&&!signedInEmail&&<p><Link to={`/login?next=${encodeURIComponent(location.pathname+location.search)}`}>Sign in</Link> with your Academy account to apply.</p>}<button className="button primary" type="submit" disabled={!supabase||courseFee===null||!signedInEmail}>Save & continue <ArrowRight /></button></form><aside><h2>Selected course</h2><div className="selected-course"><CourseVisual course={selectedCourse} /><div><b>{selectedCourse.title}</b><span>{selectedCourse.weeks} weeks · {selectedCourse.level}</span><strong>{courseFee===null?"Loading fee...":`₦${(courseFee/100).toLocaleString()}`}</strong></div></div><p>Payment and confirmation are the next steps in the admissions journey.</p></aside></div></div></section></Shell>;
+  return <Shell><section className="apply-page"><div className="container"><div className="apply-progress"><span className="active">1 Apply</span><i /><span>2 Pay</span><i /><span>3 Confirm</span></div><div className="apply-heading"><span>ADMISSIONS</span><h1>Apply for your course</h1><p>Take the first step towards a brighter future.</p></div><div className="application-layout"><form onSubmit={submit}><h2>Student information</h2><label>Full name *<input name="fullName" autoComplete="name" required /></label><label>Academy account email *<input name="email" type="email" autoComplete="email" value={signedInEmail} readOnly required /></label><label>Phone number *<input name="phone" type="tel" autoComplete="tel" required /></label><label>Intake<select name="cohortId" value={cohortId} onChange={event=>setCohortId(event.target.value)}><option value="">Assign me to the next available intake</option>{cohorts.map(cohort=><option key={cohort.id} value={cohort.id}>{cohort.name} · Starts {new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</option>)}</select></label>{cohortWarning&&<p className="form-error">{cohortWarning} You can still submit without selecting an intake.</p>}{!cohorts.length&&courseId&&!cohortWarning&&<small>No open intakes yet. Admissions can assign your cohort after review.</small>}{error&&<p className="form-error">{error}</p>}{supabase&&!signedInEmail&&<p><Link to={`/login?next=${encodeURIComponent(location.pathname+location.search)}`}>Sign in</Link> with your Academy account to apply.</p>}<button className="button primary" type="submit" disabled={!supabase||courseFee===null||!signedInEmail}>Save & continue <ArrowRight /></button></form><aside><h2>Selected course</h2><div className="selected-course"><CourseVisual course={selectedCourse} /><div><b>{selectedCourse.title}</b><span>{selectedCourse.weeks} weeks · {selectedCourse.level}</span><strong>{courseFee===null?"Loading fee...":`₦${(courseFee/100).toLocaleString()}`}</strong></div></div><p>Payment and confirmation are the next steps in the admissions journey.</p></aside></div></div></section></Shell>;
 }
 
 function Login() {
@@ -225,6 +374,71 @@ const roleNav = {
   instructor: [["Dashboard","dashboard"],["My Classes","classes"],["Content Manager","content"],["Gradebook","gradebook"],["Attendance","attendance"]],
   admin: [["Dashboard","dashboard"],["Applications","applications"],["Students","students"],["Instructors","instructors"],["Courses & Cohorts","courses"],["Payments","payments"],["Certificates","certificates"]],
 };
+
+function NotificationCenter({role,onNavigate}:{role:"student"|"instructor"|"admin";onNavigate:(section:string)=>void}) {
+  const [open,setOpen]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const [destination,setDestination]=useState("");
+
+  const loadNotifications=async()=>{
+    setError("");setMessage("");setDestination("");setLoading(true);
+    try{
+      if(!supabase)throw new Error("Academy notifications require the configured database.");
+      const {data:authData,error:authError}=await supabase.auth.getUser();
+      if(authError)throw authError;
+      if(!authData.user)throw new Error("Sign in to view Academy notifications.");
+      if(role==="student"){
+        const {count,error:queryError}=await supabase.from("academy_applications")
+          .select("id",{count:"exact",head:true})
+          .eq("applicant_id",authData.user.id)
+          .neq("status","rejected")
+          .in("payment_status",["not_started","pending","failed"]);
+        if(queryError)throw queryError;
+        if(count){setMessage(`${count} application payment${count===1?"":"s"} need action.`);setDestination("payments");}
+      }else if(role==="admin"){
+        const {count,error:queryError}=await supabase.from("academy_applications")
+          .select("id",{count:"exact",head:true})
+          .in("status",["submitted","under_review"]);
+        if(queryError)throw queryError;
+        if(count){setMessage(`${count} application${count===1?"":"s"} await review.`);setDestination("applications");}
+      }else{
+        const {data:assignments,error:assignmentError}=await supabase.from("academy_course_instructors")
+          .select("course_id")
+          .eq("instructor_id",authData.user.id);
+        if(assignmentError)throw assignmentError;
+        const courseIds=(assignments??[]).map(assignment=>assignment.course_id);
+        if(courseIds.length){
+          const {data:assessments,error:assessmentError}=await supabase.from("academy_assessments")
+            .select("id")
+            .in("course_id",courseIds);
+          if(assessmentError)throw assessmentError;
+          const assessmentIds=(assessments??[]).map(assessment=>assessment.id);
+          if(assessmentIds.length){
+            const {count,error:submissionError}=await supabase.from("academy_assessment_submissions")
+              .select("id",{count:"exact",head:true})
+              .in("assessment_id",assessmentIds)
+              .is("score",null);
+            if(submissionError)throw submissionError;
+            if(count){setMessage(`${count} submission${count===1?"":"s"} need grading.`);setDestination("gradebook");}
+          }
+        }
+      }
+    }catch(reason){
+      setError(errorMessage(reason,"Unable to load Academy notifications."));
+    }finally{
+      setLoading(false);
+    }
+  };
+
+  const toggle=()=>{
+    const nextOpen=!open;
+    setOpen(nextOpen);
+    if(nextOpen)void loadNotifications();
+  };
+  return <div className="notification-center"><button className="notification-toggle" type="button" aria-label="Notifications" aria-expanded={open} onClick={toggle}><Bell/></button>{open&&<div className="notification-panel" role="region" aria-label="Academy notifications">{loading?<p>Checking for updates...</p>:error?<p className="form-error">{error}</p>:message?<><p>{message}</p><button className="button secondary" onClick={()=>{setOpen(false);onNavigate(destination);}}>Open</button></>:<p>You&apos;re all caught up.</p>}</div>}</div>;
+}
 
 function Portal({role}:{role:"student"|"instructor"|"admin"}) {
   const path=usePath();
@@ -284,17 +498,18 @@ function Portal({role}:{role:"student"|"instructor"|"admin"}) {
     return ()=>{active=false;};
   },[role,section]);
   const appRows=useMemo(()=>applications.filter(row=>row.join(" ").toLowerCase().includes(query.toLowerCase())),[applications,query]);
+  const pageMatches=nav.filter(([label])=>label.toLowerCase().includes(query.trim().toLowerCase()));
   if(!authorized)return <div className="success-state">{accessError?<><p className="form-error">{accessError}</p><button className="button secondary" onClick={()=>location.reload()}>Retry</button></>:<p>Checking Academy access...</p>}</div>;
   const initials=title.split(/\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase();
   return <div className="portal"><aside><Brand /><nav>{nav.map(([label,key])=><button className={section===key?"active":""} key={key} onClick={()=>goSection(key)}>{key==="dashboard"?<LayoutDashboard/>:key==="courses"?<BookOpen/>:key==="students"||key==="classes"?<Users/>:key==="payments"?<CreditCard/>:<CalendarDays/>}<span>{label}</span></button>)}</nav><button className="portal-signout" onClick={async()=>{if(supabase){const {error}=await supabase.auth.signOut();if(error){setPortalError(error.message);return;}}go("/login");}}>Sign out</button></aside>
-    <main><header><div className="portal-search"><Search/><input placeholder="Search academy..." value={query} onChange={e=>setQuery(e.target.value)} /></div><Bell/><div className="portal-avatar">{initials}</div><span><b>{title}</b><small>{role}</small></span></header>
+    <main><header><div className="portal-search"><Search/><input aria-label="Search portal pages" placeholder={role==="admin"&&section==="applications"?"Search applications or pages...":"Search portal pages..."} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&pageMatches[0]){goSection(pageMatches[0][1]);setQuery("");}}}/>{query&&pageMatches.length>0&&<div className="portal-search-results" role="listbox">{pageMatches.map(([label,key])=><button role="option" key={key} onClick={()=>{goSection(key);setQuery("");}}>{label}</button>)}</div>}</div><NotificationCenter role={role} onNavigate={goSection}/><div className="portal-avatar">{initials}</div><span><b>{title}</b><small>{role}</small></span></header>
       <section className="portal-content">{portalError&&<p className="form-error">{portalError}</p>}<div className="portal-heading"><div><span>{role.toUpperCase()} PORTAL</span><h1>{activeLabel}</h1><p>{role==="student"?`Welcome back, ${title}. Keep your learning streak going.`:"Manage academy operations and learning activity."}</p></div>{role==="admin"&&<button className="button primary" onClick={()=>goSection("applications")}>+ New application</button>}</div>
         {section==="dashboard"&&<Dashboard role={role}/>}
         {role==="student"&&section==="courses"&&<StudentCourses />}
         {role==="student"&&section==="assessments"&&<Assessments />}
         {role==="student"&&section==="certificates"&&<Certificates />}
         {role==="student"&&section==="payments"&&<StudentPayments />}
-        {role==="student"&&section==="profile"&&<Profile />}
+        {role==="student"&&section==="profile"&&<Profile onProfileChange={setTitle} />}
         {role==="instructor"&&["classes","content","gradebook","attendance"].includes(section)&&<InstructorSection section={section}/>}
         {role==="admin"&&section==="applications"&&<>{applicationsError&&<p className="form-error">{applicationsError}</p>}<Applications rows={appRows} setApplications={setApplications}/></>}
         {role==="admin"&&["students","instructors","courses","payments","certificates"].includes(section)&&<AdminSection section={section}/>}
@@ -531,6 +746,7 @@ function Certificates() {
   type Certificate={id:string;certificate_number:string;issued_at:string;academy_courses:{title:string;duration_weeks:number}|null};
   const [certificates,setCertificates]=useState<Certificate[]>([]);
   const [studentName,setStudentName]=useState("");
+  const [selectedCertificateId,setSelectedCertificateId]=useState("");
   const [error,setError]=useState("");
   useEffect(()=>{
     const client=supabase;
@@ -549,15 +765,16 @@ function Certificates() {
       if(!active)return;
       setStudentName(profile?.full_name??auth.user.email??"Student");
       setCertificates((certs??[]) as unknown as Certificate[]);
+      setSelectedCertificateId((certs??[])[0]?.id??"");
     };
     void load().catch(e=>{if(active)setError(e instanceof Error?e.message:"Unable to load certificates.");});
     return ()=>{active=false;};
   },[]);
-  const certificate=certificates[0];
+  const certificate=certificates.find(item=>item.id===selectedCertificateId)??certificates[0];
   if(error&&!certificate)return <div className="panel"><p className="form-error">{error}</p></div>;
   if(!certificate)return <div className="panel"><h2>Your certificates</h2><p>Certificates are issued automatically after you complete every published lesson in an enrolled course.</p></div>;
   const course=certificate.academy_courses;
-  return <div className="certificate-layout"><div className="certificate-preview"><div className="certificate-inner"><Brand/><p>CERTIFICATE OF COMPLETION</p><h1>{studentName}</h1><h2>{course?.title??"Academy course"}</h2><span>Successfully completed the {course?.duration_weeks??""}-week programme</span><p>{certificate.certificate_number}</p></div></div><div className="panel"><h2>Certificate details</h2><p><b>Course</b><span>{course?.title??"Academy course"}</span></p><p><b>Issued</b><span>{new Date(certificate.issued_at).toLocaleDateString()}</span></p><p><b>Certificate ID</b><span>{certificate.certificate_number}</span></p><p><b>Status</b><span className="status paid">Active</span></p><button className="button primary" onClick={()=>window.print()}>Download / print</button>{certificates.length>1&&<p>{certificates.length-1} additional certificates are available in your account.</p>}</div></div>;
+  return <div className="certificate-layout"><div className="certificate-preview"><div className="certificate-inner"><Brand/><p>CERTIFICATE OF COMPLETION</p><h1>{studentName}</h1><h2>{course?.title??"Academy course"}</h2><span>Successfully completed the {course?.duration_weeks??""}-week programme</span><p>{certificate.certificate_number}</p></div></div><div className="panel"><h2>Certificate details</h2>{certificates.length>1&&<label>Choose certificate<select value={certificate.id} onChange={event=>setSelectedCertificateId(event.target.value)}>{certificates.map(item=>{const itemCourse=item.academy_courses;return <option key={item.id} value={item.id}>{itemCourse?.title??"Academy course"} · {new Date(item.issued_at).toLocaleDateString()}</option>;})}</select></label>}<p><b>Course</b><span>{course?.title??"Academy course"}</span></p><p><b>Issued</b><span>{new Date(certificate.issued_at).toLocaleDateString()}</span></p><p><b>Certificate ID</b><span>{certificate.certificate_number}</span></p><p><b>Status</b><span className="status paid">Active</span></p><button className="button primary" onClick={()=>window.print()}>Download / print</button></div></div>;
 }
 
 function StudentPayments() {
@@ -565,9 +782,10 @@ function StudentPayments() {
   const [applications,setApplications]=useState<StudentApplication[]>([]);
   const [error,setError]=useState("");
   const [paying,setPaying]=useState("");
+  const [loading,setLoading]=useState(true);
   useEffect(()=>{
     const client=supabase;
-    if(!client){setError("Payment history is unavailable until the Academy database is configured.");return;}
+    if(!client){setError("Payment history is unavailable until the Academy database is configured.");setLoading(false);return;}
     let active=true;
     const load=async()=>{
       const {data:auth,error:authError}=await client.auth.getUser();
@@ -580,7 +798,9 @@ function StudentPayments() {
       if(queryError)throw queryError;
       if(active)setApplications((data??[]) as unknown as StudentApplication[]);
     };
-    void load().catch(e=>{if(active)setError(e instanceof Error?e.message:"Unable to load payment history.");});
+    void load()
+      .catch(e=>{if(active)setError(e instanceof Error?e.message:"Unable to load payment history.");})
+      .finally(()=>{if(active)setLoading(false);});
     return ()=>{active=false;};
   },[]);
   const pay=async(applicationId:string)=>{
@@ -590,6 +810,9 @@ function StudentPayments() {
       if(authError)throw authError;
       if(!authData.session)throw new Error("Sign in again before continuing to payment.");
       const response=await fetch("/api/paystack/initialize",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${authData.session.access_token}`},body:JSON.stringify({applicationId})});
+      if(!response.headers.get("content-type")?.includes("application/json")){
+        throw new Error("Payment service is not available on this deployment. Please contact the Academy.");
+      }
       const data=await response.json();
       if(!response.ok)throw new Error(data.error??"Unable to initialize payment");
       if(typeof data.authorization_url!=="string")throw new Error("Payment authorization URL was not returned.");
@@ -597,11 +820,96 @@ function StudentPayments() {
     }catch(e){setError(e instanceof Error?e.message:"Unable to initialize payment");setPaying("");}
   };
   const paid=applications.filter(application=>application.payment_status==="paid").reduce((sum,application)=>sum+(application.academy_courses?.fee_minor??0),0);
-  const outstanding=applications.filter(application=>application.payment_status!=="paid"&&application.status!=="rejected").reduce((sum,application)=>sum+(application.academy_courses?.fee_minor??0),0);
-  return <><div className="stat-grid"><div className="stat-card"><span>Total paid</span><strong>₦{(paid/100).toLocaleString()}</strong></div><div className="stat-card"><span>Outstanding</span><strong>₦{(outstanding/100).toLocaleString()}</strong></div></div>{error&&<p className="form-error">{error}</p>}<div className="panel"><h2>Applications & payments</h2><div className="table-wrap"><table><thead><tr>{["Course","Applied","Amount","Payment status","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{applications.map(application=>{const amount=application.academy_courses?.fee_minor??0;const status=application.payment_status==="paid"?"Paid":application.payment_status==="pending"?"Pending":application.payment_status==="failed"?"Failed":"Unpaid";return <tr key={application.id}><td>{application.academy_courses?.title??"Course"}</td><td>{new Date(application.created_at).toLocaleDateString()}</td><td>₦{(amount/100).toLocaleString()}</td><td><span className={`status ${status.toLowerCase()}`}>{status}</span></td><td>{application.payment_status==="paid"?"Paid":application.status==="rejected"?"Unavailable":<button className="button primary" disabled={paying===application.id} onClick={()=>void pay(application.id)}>{paying===application.id?"Opening...":"Pay now"}</button>}</td></tr>;})}{applications.length===0&&<tr><td colSpan={5}>No applications or payments found.</td></tr>}</tbody></table></div></div></>;
+  const outstanding=applications
+    .filter(application=>!["paid","refunded"].includes(application.payment_status)&&application.status!=="rejected")
+    .reduce((sum,application)=>sum+(application.academy_courses?.fee_minor??0),0);
+  const applicationLabels:Record<string,string>={draft:"Draft",submitted:"Submitted",under_review:"Under review",accepted:"Accepted",rejected:"Rejected"};
+  const paymentLabels:Record<string,string>={not_started:"Unpaid",pending:"Pending",paid:"Paid",failed:"Failed",refunded:"Refunded"};
+  return <><div className="stat-grid"><div className="stat-card"><span>Total paid</span><strong>₦{(paid/100).toLocaleString()}</strong></div><div className="stat-card"><span>Outstanding</span><strong>₦{(outstanding/100).toLocaleString()}</strong></div></div>{error&&<p className="form-error">{error}</p>}<div className="panel"><h2>Applications & payments</h2><div className="table-wrap"><table><thead><tr>{["Course","Applied","Application status","Amount","Payment status","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{loading?<tr><td colSpan={6}>Loading payment history...</td></tr>:applications.map(application=>{const amount=application.academy_courses?.fee_minor??0;const paymentLabel=paymentLabels[application.payment_status]??"Unknown";const paymentClass=application.payment_status==="paid"?"paid":application.payment_status==="failed"?"failed":application.payment_status==="refunded"?"refunded":"pending";const canPay=application.status!=="rejected"&&!["paid","refunded"].includes(application.payment_status)&&["not_started","pending","failed"].includes(application.payment_status);const actionLabel=application.payment_status==="paid"?"Paid":application.payment_status==="refunded"?"Refunded":application.status==="rejected"?"Unavailable":application.payment_status==="pending"?"Continue payment":application.payment_status==="failed"?"Retry payment":canPay?"Pay now":"Unavailable";return <tr key={application.id}><td>{application.academy_courses?.title??"Course"}</td><td>{new Date(application.created_at).toLocaleDateString()}</td><td><span className={`status ${application.status==="accepted"?"accepted":application.status==="rejected"?"rejected":application.status==="under_review"?"review":"pending"}`}>{applicationLabels[application.status]??"Unknown"}</span></td><td>₦{(amount/100).toLocaleString()}</td><td><span className={`status ${paymentClass}`}>{paymentLabel}</span></td><td>{canPay?<button className="button primary" disabled={paying===application.id} onClick={()=>void pay(application.id)}>{paying===application.id?"Opening...":actionLabel}</button>:actionLabel}</td></tr>;})}{!loading&&!error&&applications.length===0&&<tr><td colSpan={6}>No applications or payments found.</td></tr>}</tbody></table></div></div></>;
 }
 
-function Profile() {return <div className="panel profile-panel"><div className="large-avatar">AY</div><h2>Ahmed Yusuf</h2><p>Student · ahmed@example.com</p><button className="button primary" onClick={()=>alert("Profile settings saved")}>Edit profile</button></div>}
+function Profile({onProfileChange}:{onProfileChange:(name:string)=>void}) {
+  const [fullName,setFullName]=useState("");
+  const [email,setEmail]=useState("");
+  const [phone,setPhone]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [loaded,setLoaded]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const client=supabase;
+
+  useEffect(()=>{
+    let active=true;
+    const load=async()=>{
+      if(!client)throw new Error("Profile access requires the configured Academy database.");
+      const {data:authData,error:authError}=await client.auth.getUser();
+      if(authError)throw authError;
+      if(!authData.user)throw new Error("Sign in to view your profile.");
+      const {data:profile,error:profileError}=await client.from("academy_profiles")
+        .select("full_name,phone")
+        .eq("id",authData.user.id)
+        .maybeSingle();
+      if(profileError)throw profileError;
+      if(!profile)throw new Error("Academy profile not found. Contact an Academy administrator.");
+      if(active){
+        setFullName(profile.full_name??"");
+        setEmail(authData.user.email??"");
+        setPhone(profile.phone??"");
+        setLoaded(true);
+      }
+    };
+    void load().catch(e=>{if(active)setError(errorMessage(e,"Unable to load your profile."));})
+      .finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[client]);
+
+  const save=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    const normalizedName=fullName.trim();
+    if(!normalizedName){setError("Enter your full name.");return;}
+    if(!client){setError("Profile updates require the configured Academy database.");return;}
+    setSaving(true);
+    try{
+      const {data:authData,error:authError}=await client.auth.getUser();
+      if(authError)throw authError;
+      if(!authData.user)throw new Error("Sign in again before updating your profile.");
+      const {data:profile,error:updateError}=await client.from("academy_profiles")
+        .update({
+          full_name:normalizedName,
+          phone:phone.trim()||null,
+          updated_at:new Date().toISOString(),
+        })
+        .eq("id",authData.user.id)
+        .select("full_name,phone")
+        .single();
+      if(updateError)throw updateError;
+      setFullName(profile.full_name??"");
+      setPhone(profile.phone??"");
+      onProfileChange(profile.full_name??normalizedName);
+      setNotice("Profile updated.");
+    }catch(e){
+      setError(errorMessage(e,"Unable to update your profile."));
+    }finally{
+      setSaving(false);
+    }
+  };
+
+  const initials=fullName.trim().split(/\s+/).filter(Boolean).map(part=>part[0]).join("").slice(0,2).toUpperCase();
+  return <div className="panel profile-panel">
+    <div className="profile-heading"><div className="large-avatar">{initials||"?"}</div><div><h2>Your profile</h2><p>Update the details associated with your Academy account.</p></div></div>
+    {loading?<p>Loading your profile...</p>:!loaded?<p className="form-error">{error}</p>:<form className="profile-form" onSubmit={save}>
+      <label>Full name<input autoComplete="name" required value={fullName} onChange={event=>setFullName(event.target.value)} /></label>
+      <label>Academy account email<input type="email" autoComplete="email" value={email} readOnly /></label>
+      <label>Phone number<input type="tel" autoComplete="tel" value={phone} onChange={event=>setPhone(event.target.value)} /></label>
+      {error&&<p className="form-error">{error}</p>}
+      {notice&&<p className="success-text">{notice}</p>}
+      <button className="button primary" type="submit" disabled={saving}>{saving?"Saving...":"Save changes"}</button>
+    </form>}
+  </div>;
+}
 
 function InstructorSection({section}:{section:string}) {
   type Course={id:string;slug:string;title:string;duration_weeks:number};
@@ -615,6 +923,8 @@ function InstructorSection({section}:{section:string}) {
   const [profiles,setProfiles]=useState<Record<string,string>>({});
   const [scoreDrafts,setScoreDrafts]=useState<Record<string,string>>({});
   const [selectedLesson,setSelectedLesson]=useState("");
+  const [editingLesson,setEditingLesson]=useState<string|null>(null);
+  const [lessonDraft,setLessonDraft]=useState({title:"",content:"",is_published:false});
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [saving,setSaving]=useState(false);
@@ -713,6 +1023,42 @@ function InstructorSection({section}:{section:string}) {
     await load();
   };
 
+  const editLesson=(lesson:Lesson)=>{
+    setEditingLesson(lesson.id);
+    setLessonDraft({title:lesson.title,content:lesson.content??"",is_published:lesson.is_published});
+  };
+
+  const saveLesson=async(lesson:Lesson)=>{
+    setError("");setNotice("");
+    if(!client)return;
+    const title=lessonDraft.title.trim();
+    if(!title){setError("Enter a lesson title.");return;}
+    setSaving(true);
+    const {error:updateError}=await client.from("academy_lessons").update({
+      title,
+      content:lessonDraft.content.trim()||null,
+      is_published:lessonDraft.is_published,
+    }).eq("id",lesson.id);
+    setSaving(false);
+    if(updateError){setError(updateError.message);return;}
+    setLessons(previous=>previous.map(item=>item.id===lesson.id?{...item,...lessonDraft,title,content:lessonDraft.content.trim()||null}:item));
+    setEditingLesson(null);
+    setNotice("Lesson updated.");
+  };
+
+  const deleteLesson=async(lesson:Lesson)=>{
+    setError("");setNotice("");
+    if(!client)return;
+    if(!window.confirm(`Delete "${lesson.title}"? This also removes its attendance and progress records.`))return;
+    setSaving(true);
+    const {error:deleteError}=await client.from("academy_lessons").delete().eq("id",lesson.id);
+    setSaving(false);
+    if(deleteError){setError(deleteError.message);return;}
+    setLessons(previous=>previous.filter(item=>item.id!==lesson.id));
+    setEditingLesson(null);
+    setNotice("Lesson deleted.");
+  };
+
   const createAssessment=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setError("");setNotice("");
     if(!client)return;
@@ -775,7 +1121,7 @@ function InstructorSection({section}:{section:string}) {
 
   if(error&&!courses.length)return <div className="panel"><p className="form-error">{error}</p></div>;
   if(section==="classes")return <>{error&&<p className="form-error">{error}</p>}{courses.length?<div className="portal-course-grid">{courses.map(course=><article className="panel" key={course.id}><Video/><h3>{course.title}</h3><p>{course.duration_weeks} weeks · Assigned course</p><button className="button primary" onClick={()=>go(`/dashboard/instructor/content`)}>Open course content</button></article>)}</div>:<div className="panel"><p>No courses are assigned to your instructor account yet.</p></div>}</>;
-  if(section==="content")return <><div className="panel"><h2>Publish a lesson</h2><form className="application-layout" onSubmit={createLesson}><label>Course<select name="courseId" required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Lesson title<input name="title" required /></label><label>Lesson content<textarea name="content" rows={3}/></label><label><input name="published" type="checkbox"/> Publish immediately</label><button className="button primary" disabled={!courses.length||saving}>{saving?"Saving...":"Add lesson"}</button></form></div><div className="panel"><h2>Lessons</h2>{error&&<p className="form-error">{error}</p>}<Table headers={["Lesson","Course","Updated","Status"]} rows={lessons.map(lesson=>[lesson.title,courses.find(course=>course.id===lesson.course_id)?.title??"Course",new Date(lesson.created_at).toLocaleDateString(),lesson.is_published?"Published":"Draft"])}/>{!lessons.length&&<p>No lessons created for your assigned courses yet.</p>}</div>{notice&&<p className="success-text">{notice}</p>}</>;
+  if(section==="content")return <><div className="panel"><h2>Publish a lesson</h2><form className="application-layout" onSubmit={createLesson}><label>Course<select name="courseId" required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Lesson title<input name="title" required /></label><label>Lesson content<textarea name="content" rows={3}/></label><label><input name="published" type="checkbox"/> Publish immediately</label><button className="button primary" disabled={!courses.length||saving}>{saving?"Saving...":"Add lesson"}</button></form></div><div className="panel"><h2>Lessons</h2>{error&&<p className="form-error">{error}</p>}<div className="table-wrap"><table><thead><tr>{["Lesson","Course","Status","Actions"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{lessons.map(lesson=><tr key={lesson.id}><td>{editingLesson===lesson.id?<><input aria-label="Lesson title" value={lessonDraft.title} onChange={event=>setLessonDraft(previous=>({...previous,title:event.target.value}))}/><textarea aria-label="Lesson content" rows={2} value={lessonDraft.content} onChange={event=>setLessonDraft(previous=>({...previous,content:event.target.value}))}/><label><input type="checkbox" checked={lessonDraft.is_published} onChange={event=>setLessonDraft(previous=>({...previous,is_published:event.target.checked}))}/> Published</label></>:lesson.title}</td><td>{courses.find(course=>course.id===lesson.course_id)?.title??"Course"}</td><td>{editingLesson===lesson.id?"Editing":lesson.is_published?"Published":"Draft"}</td><td>{editingLesson===lesson.id?<><button className="button primary" disabled={saving} onClick={()=>void saveLesson(lesson)}>Save</button><button className="button secondary" disabled={saving} onClick={()=>setEditingLesson(null)}>Cancel</button></>:<><button className="button secondary" disabled={saving} onClick={()=>editLesson(lesson)}>Edit</button><button className="button reject" disabled={saving} onClick={()=>void deleteLesson(lesson)}>Delete</button></>}</td></tr>)}</tbody></table></div>{!lessons.length&&<p>No lessons created for your assigned courses yet.</p>}</div>{notice&&<p className="success-text">{notice}</p>}</>;
   if(section==="gradebook")return <><div className="panel"><h2>New assessment</h2><form className="application-layout" onSubmit={createAssessment}><label>Course<select name="courseId" required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Assessment title<input name="title" required /></label><label>Instructions<textarea name="instructions" rows={2}/></label><button className="button primary" disabled={!courses.length||saving}>{saving?"Saving...":"Create assessment"}</button></form></div><div className="panel"><h2>Submissions to grade</h2>{error&&<p className="form-error">{error}</p>}<div className="table-wrap"><table><thead><tr>{["Student","Assessment","Submitted","Score","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{submissions.map(submission=><tr key={submission.id}><td>{profiles[submission.student_id]??"Student"}</td><td>{submission.academy_assessments?.title??"Assessment"}</td><td>{new Date(submission.submitted_at).toLocaleDateString()}</td><td>{submission.score===null?"Ungraded":`${submission.score}%`}</td><td>{submission.score===null?<div className="grade-control"><input aria-label={`Grade ${profiles[submission.student_id]??"student"}`} type="number" min="0" max="100" value={scoreDrafts[submission.id]??""} onChange={event=>setScoreDrafts(previous=>({...previous,[submission.id]:event.target.value}))}/><button className="button primary" onClick={()=>void saveGrade(submission)}>Save</button></div>:"Graded"}</td></tr>)}</tbody></table></div>{!submissions.length&&<p>No assessment submissions to grade.</p>}</div>{notice&&<p className="success-text">{notice}</p>}</>;
   return <><div className="panel"><h2>Take attendance</h2><div className="toolbar"><select value={selectedLesson} onChange={event=>setSelectedLesson(event.target.value)}><option value="">Select a lesson</option>{lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{courses.find(course=>course.id===lesson.course_id)?.title} · {lesson.title}</option>)}</select><button className="button primary" disabled={!selectedLesson||saving} onClick={()=>void startAttendance()}>{saving?"Preparing...":"Prepare class list"}</button></div>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<div className="table-wrap"><table><thead><tr>{["Student","Lesson","Attendance","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{attendance.filter(record=>record.lesson_id===selectedLesson).map(record=><tr key={record.id}><td>{profiles[record.student_id]??"Student"}</td><td>{record.academy_lessons?.title}</td><td>{record.attended?"Present":"Not recorded"}</td><td><button className="button secondary" onClick={()=>void toggleAttendance(record)}>{record.attended?"Undo":"Mark present"}</button></td></tr>)}</tbody></table></div></div></>;
 }
@@ -804,13 +1150,20 @@ function Applications({rows,setApplications}:{rows:string[][];setApplications:Re
 function AdminSection({section}:{section:string}) {
   type Course={id:string;slug:string;title:string;description:string;duration_weeks:number;fee_minor:number;is_published:boolean};
   type Cohort={id:string;course_id:string;name:string;starts_on:string;capacity:number;status:"open"|"closed";filled:number};
+  type InstructorChoice={id:string;name:string};
+  type InstructorAssignment={instructor_id:string;course_id:string;instructor_name:string;course_name:string};
   const [courses,setCourses]=useState<Course[]>([]);
   const [cohorts,setCohorts]=useState<Cohort[]>([]);
+  const [instructors,setInstructors]=useState<InstructorChoice[]>([]);
+  const [instructorAssignments,setInstructorAssignments]=useState<InstructorAssignment[]>([]);
   const [rows,setRows]=useState<string[][]>([]);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
   const [showNewCourse,setShowNewCourse]=useState(false);
   const [showNewCohort,setShowNewCohort]=useState(false);
+  const [editingCourseId,setEditingCourseId]=useState<string|null>(null);
+  const [courseDraft,setCourseDraft]=useState({title:"",description:"",duration_weeks:""});
   const client=supabase;
 
   const load=async()=>{
@@ -851,16 +1204,42 @@ function AdminSection({section}:{section:string}) {
           return [names[enrolment.student_id]??"Student",course?.title??"Course",`${enrolment.progress_percent}%`,enrolment.status==="completed"?"Completed":"Active"];
         }));
       }else if(section==="instructors"){
-        const {data:assignments,error:assignmentError}=await client.from("academy_course_instructors")
-          .select("instructor_id,academy_courses(title)")
-          .order("assigned_at",{ascending:false});
+        const [
+          {data:assignments,error:assignmentError},
+          {data:roleData,error:roleError},
+          {data:courseData,error:courseError},
+        ]=await Promise.all([
+          client.from("academy_course_instructors")
+            .select("instructor_id,course_id,academy_courses(title)")
+            .order("assigned_at",{ascending:false}),
+          client.from("academy_user_roles").select("user_id").eq("role","instructor"),
+          client.from("academy_courses").select("id,slug,title,description,duration_weeks,fee_minor,is_published").order("title"),
+        ]);
         if(assignmentError)throw assignmentError;
-        const ids=[...new Set((assignments??[]).map(assignment=>assignment.instructor_id))];
+        if(roleError)throw roleError;
+        if(courseError)throw courseError;
+        setCourses((courseData??[]) as Course[]);
+        const ids=[...new Set([
+          ...(assignments??[]).map(assignment=>assignment.instructor_id),
+          ...(roleData??[]).map(role=>role.user_id),
+        ])];
         const {data:profiles,error:profileError}=ids.length
           ?await client.from("academy_profiles").select("id,full_name").in("id",ids)
           :{data:[],error:null};
         if(profileError)throw profileError;
         const names=Object.fromEntries((profiles??[]).map(profile=>[profile.id,profile.full_name??"Instructor"]));
+        setInstructors((roleData??[]).map(role=>({id:role.user_id,name:names[role.user_id]??"Instructor"})));
+        const assignmentRows=(assignments??[]).map(assignment=>{
+          const courseData=assignment.academy_courses as {title:string}|{title:string}[]|null;
+          const course=Array.isArray(courseData)?courseData[0]:courseData;
+          return {
+            instructor_id:assignment.instructor_id,
+            course_id:assignment.course_id,
+            instructor_name:names[assignment.instructor_id]??"Instructor",
+            course_name:course?.title??"Course",
+          };
+        });
+        setInstructorAssignments(assignmentRows);
         setRows((assignments??[]).map(assignment=>{
           const courseData=assignment.academy_courses as {title:string}|{title:string}[]|null;
           const course=Array.isArray(courseData)?courseData[0]:courseData;
@@ -900,6 +1279,36 @@ function AdminSection({section}:{section:string}) {
   };
 
   useEffect(()=>{void load();},[section]);
+
+  const assignInstructor=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();setError("");
+    if(!client)return;
+    const data=new FormData(event.currentTarget);
+    const instructorId=String(data.get("instructorId")??"");
+    const courseId=String(data.get("courseId")??"");
+    if(!instructorId||!courseId){setError("Choose an instructor and course.");return;}
+    setSaving(true);
+    const {error:insertError}=await client.from("academy_course_instructors").insert({
+      instructor_id:instructorId,
+      course_id:courseId,
+    });
+    setSaving(false);
+    if(insertError){setError(insertError.message);return;}
+    await load();
+  };
+
+  const removeInstructorAssignment=async(assignment:InstructorAssignment)=>{
+    setError("");
+    if(!client)return;
+    setSaving(true);
+    const {error:deleteError}=await client.from("academy_course_instructors")
+      .delete()
+      .eq("instructor_id",assignment.instructor_id)
+      .eq("course_id",assignment.course_id);
+    setSaving(false);
+    if(deleteError){setError(deleteError.message);return;}
+    setInstructorAssignments(previous=>previous.filter(item=>item.instructor_id!==assignment.instructor_id||item.course_id!==assignment.course_id));
+  };
 
   const createCourse=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setError("");
@@ -943,6 +1352,26 @@ function AdminSection({section}:{section:string}) {
     form.reset();setShowNewCohort(false);
   };
 
+  const editCourse=(course:Course)=>{
+    setEditingCourseId(course.id);
+    setCourseDraft({title:course.title,description:course.description,duration_weeks:String(course.duration_weeks)});
+  };
+
+  const saveCourse=async(course:Course)=>{
+    setError("");
+    if(!client)return;
+    const title=courseDraft.title.trim();
+    const weeks=Number(courseDraft.duration_weeks);
+    if(!title||!Number.isInteger(weeks)||weeks<1){setError("Enter a course title and a positive duration.");return;}
+    setSaving(true);
+    const update={title,description:courseDraft.description.trim(),duration_weeks:weeks};
+    const {error:updateError}=await client.from("academy_courses").update(update).eq("id",course.id);
+    setSaving(false);
+    if(updateError){setError(updateError.message);return;}
+    setCourses(previous=>previous.map(item=>item.id===course.id?{...item,...update}:item));
+    setEditingCourseId(null);
+  };
+
   const toggleCohort=async(cohort:Cohort)=>{
     if(!client)return;
     const status=cohort.status==="open"?"closed":"open";
@@ -960,10 +1389,10 @@ function AdminSection({section}:{section:string}) {
 
   if(loading)return <div className="panel"><p>Loading Academy records...</p></div>;
   if(section==="students")return <div className="panel"><h2>Students</h2>{error&&<p className="form-error">{error}</p>}<Table headers={["Student","Course","Progress","Status"]} rows={rows}/>{!rows.length&&!error&&<p>No enrolled students yet.</p>}</div>;
-  if(section==="courses")return <><div className="toolbar"><h2>Courses & cohorts</h2><div className="course-actions"><button className="button secondary" onClick={()=>setShowNewCohort(value=>!value)}>{showNewCohort?"Cancel cohort":"New cohort"}</button><button className="button primary" onClick={()=>setShowNewCourse(value=>!value)}>{showNewCourse?"Cancel course":"New course"}</button></div></div>{showNewCourse&&<form className="panel application-layout" onSubmit={createCourse}><label>Course title<input name="title" required/></label><label>Duration (weeks)<input name="weeks" type="number" min="1" step="1" required/></label><label>Fee (₦)<input name="fee" type="number" min="1" step="0.01" required/></label><label>Description<textarea name="description" rows={3} required/></label><button className="button primary">Create course</button></form>}{showNewCohort&&<form className="panel application-layout" onSubmit={createCohort}><label>Course<select name="courseId" required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Cohort name<input name="name" placeholder="Cohort 1" required/></label><label>Start date<input name="startsOn" type="date" required/></label><label>Seat capacity<input name="capacity" type="number" min="1" step="1" required/></label><button className="button primary" disabled={!courses.length}>Create cohort</button></form>}{error&&<p className="form-error">{error}</p>}<div className="portal-course-grid">{courses.map(course=>{const visual=programmes.find(programme=>programme.slug===course.slug)??programmes[1];return <article className="panel" key={course.id}><CourseVisual course={visual}/><h3>{course.title}</h3><p>{course.duration_weeks} weeks · ₦{(course.fee_minor/100).toLocaleString()} · {course.is_published?"Published":"Draft"}</p><button className="button secondary" onClick={()=>void toggleCourse(course)}>{course.is_published?"Unpublish":"Publish"}</button></article>;})}</div><div className="panel"><h2>Cohorts & intakes</h2><div className="table-wrap"><table><thead><tr>{["Cohort","Course","Starts","Seats filled","Status","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{cohorts.map(cohort=><tr key={cohort.id}><td>{cohort.name}</td><td>{courses.find(course=>course.id===cohort.course_id)?.title??"Course"}</td><td>{new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</td><td>{cohort.filled}/{cohort.capacity}</td><td><span className={`status ${cohort.status==="open"?"active":"rejected"}`}>{cohort.status}</span></td><td><button className="button secondary" onClick={()=>void toggleCohort(cohort)}>{cohort.status==="open"?"Close intake":"Reopen"}</button></td></tr>)}</tbody></table></div>{!cohorts.length&&<p>No cohorts have been created.</p>}</div>{!courses.length&&!error&&<div className="panel"><p>No courses have been created.</p></div>}</>;
+  if(section==="courses")return <><div className="toolbar"><h2>Courses & cohorts</h2><div className="course-actions"><button className="button secondary" onClick={()=>setShowNewCohort(value=>!value)}>{showNewCohort?"Cancel cohort":"New cohort"}</button><button className="button primary" onClick={()=>setShowNewCourse(value=>!value)}>{showNewCourse?"Cancel course":"New course"}</button></div></div>{showNewCourse&&<form className="panel application-layout" onSubmit={createCourse}><label>Course title<input name="title" required/></label><label>Duration (weeks)<input name="weeks" type="number" min="1" step="1" required/></label><label>Fee (₦)<input name="fee" type="number" min="1" step="0.01" required/></label><label>Description<textarea name="description" rows={3} required/></label><button className="button primary">Create course</button></form>}{showNewCohort&&<form className="panel application-layout" onSubmit={createCohort}><label>Course<select name="courseId" required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Cohort name<input name="name" placeholder="Cohort 1" required/></label><label>Start date<input name="startsOn" type="date" required/></label><label>Seat capacity<input name="capacity" type="number" min="1" step="1" required/></label><button className="button primary" disabled={!courses.length}>Create cohort</button></form>}{error&&<p className="form-error">{error}</p>}<div className="portal-course-grid">{courses.map(course=>{const visual=programmes.find(programme=>programme.slug===course.slug)??programmes[1];return <article className="panel" key={course.id}><CourseVisual course={visual}/>{editingCourseId===course.id?<div className="application-layout"><label>Title<input value={courseDraft.title} onChange={event=>setCourseDraft(previous=>({...previous,title:event.target.value}))}/></label><label>Duration (weeks)<input type="number" min="1" step="1" value={courseDraft.duration_weeks} onChange={event=>setCourseDraft(previous=>({...previous,duration_weeks:event.target.value}))}/></label><label>Description<textarea rows={3} value={courseDraft.description} onChange={event=>setCourseDraft(previous=>({...previous,description:event.target.value}))}/></label><button className="button primary" disabled={saving} onClick={()=>void saveCourse(course)}>Save course</button><button className="button secondary" disabled={saving} onClick={()=>setEditingCourseId(null)}>Cancel</button></div>:<><h3>{course.title}</h3><p>{course.duration_weeks} weeks · ₦{(course.fee_minor/100).toLocaleString()} · {course.is_published?"Published":"Draft"}</p><button className="button secondary" onClick={()=>editCourse(course)}>Edit details</button><button className="button secondary" onClick={()=>void toggleCourse(course)}>{course.is_published?"Unpublish":"Publish"}</button></>}</article>;})}</div><div className="panel"><h2>Cohorts & intakes</h2><div className="table-wrap"><table><thead><tr>{["Cohort","Course","Starts","Seats filled","Status","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{cohorts.map(cohort=><tr key={cohort.id}><td>{cohort.name}</td><td>{courses.find(course=>course.id===cohort.course_id)?.title??"Course"}</td><td>{new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</td><td>{cohort.filled}/{cohort.capacity}</td><td><span className={`status ${cohort.status==="open"?"active":"rejected"}`}>{cohort.status}</span></td><td><button className="button secondary" onClick={()=>void toggleCohort(cohort)}>{cohort.status==="open"?"Close intake":"Reopen"}</button></td></tr>)}</tbody></table></div>{!cohorts.length&&<p>No cohorts have been created.</p>}</div>{!courses.length&&!error&&<div className="panel"><p>No courses have been created.</p></div>}</>;
   if(section==="payments")return <div className="panel"><h2>Payments & transactions</h2>{error&&<p className="form-error">{error}</p>}<Table headers={["Reference","Student","Course","Amount","Method","Status"]} rows={rows}/>{!rows.length&&!error&&<p>No payments have been recorded.</p>}</div>;
   if(section==="certificates")return <div className="panel"><h2>Certificates issued</h2>{error&&<p className="form-error">{error}</p>}<Table headers={["Recipient","Course","Certificate ID","Issued","Status"]} rows={rows}/>{!rows.length&&!error&&<p>No certificates have been issued yet.</p>}</div>;
-  return <div className="panel"><h2>Instructors</h2>{error&&<p className="form-error">{error}</p>}<Table headers={["Instructor","Course","Assignment","Status"]} rows={rows}/>{!rows.length&&!error&&<p>No instructors have been assigned to courses yet.</p>}</div>;
+  return <><div className="panel"><h2>Assign an instructor</h2>{error&&<p className="form-error">{error}</p>}<form className="application-layout" onSubmit={assignInstructor}><label>Instructor<select name="instructorId" required defaultValue=""><option value="" disabled>Select an instructor</option>{instructors.map(instructor=><option key={instructor.id} value={instructor.id}>{instructor.name}</option>)}</select></label><label>Course<select name="courseId" required defaultValue=""><option value="" disabled>Select a course</option>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><button className="button primary" disabled={!instructors.length||!courses.length||saving}>{saving?"Saving...":"Assign instructor"}</button>{!instructors.length&&<p>No accounts currently have the Academy instructor role.</p>}</form></div><div className="panel"><h2>Course assignments</h2><div className="table-wrap"><table><thead><tr>{["Instructor","Course","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{instructorAssignments.map(assignment=><tr key={`${assignment.instructor_id}-${assignment.course_id}`}><td>{assignment.instructor_name}</td><td>{assignment.course_name}</td><td><button className="button reject" disabled={saving} onClick={()=>void removeInstructorAssignment(assignment)}>Remove assignment</button></td></tr>)}</tbody></table></div>{!instructorAssignments.length&&<p>No instructors have been assigned to courses yet.</p>}</div></>;
 }
 
 function Learning({slug}:{slug:string}) {
@@ -1043,7 +1472,7 @@ function Learning({slug}:{slug:string}) {
   if(loading)return <div className="success-state"><p>Loading your course...</p></div>;
   if(error&&!course)return <div className="success-state"><p className="form-error">{error}</p><Link to="/dashboard/student/courses" className="button primary">Back to my courses</Link></div>;
   const visual=programmes.find(programme=>programme.slug===slug)??programmes[1];
-  return <div className="learning-page"><header><Brand/><div className="learning-progress">Course progress <b>{progress}%</b><i><b style={{width:`${progress}%`}}/></i></div><Bell/></header><div className="learning-layout"><main>{error&&<p className="form-error">{error}</p>}{selected?<><div className={`learning-video ${visual.tone}`}><div className="lesson-material"><span>LESSON {selectedIndex+1}</span><h2>{selected.title}</h2><p>{selected.content||"Lesson material will be added by your instructor."}</p></div></div><div className="lesson-heading"><div><h1>{selected.title}</h1><p>{course?.title} · {course?.duration_weeks} weeks</p></div><div className="lesson-navigation"><button className="button secondary" disabled={selectedIndex<=0} onClick={()=>setSelectedId(lessons[selectedIndex-1]?.id??"")}>Previous</button><button className="button primary" disabled={completed.includes(selected.id)||saving} onClick={()=>void completeLesson()}>{saving?"Saving...":completed.includes(selected.id)?"Completed":"Mark complete & next"} <ArrowRight/></button></div></div></>:<div className="panel"><h2>No published lessons yet</h2><p>Your instructor has not published lessons for this course.</p></div>}</main><aside><h2>Course content</h2>{course&&<p>{lessons.length} lessons · {progress}% complete</p>}{lessons.map((lesson,index)=><button className={`lesson-list-item ${selectedId===lesson.id?"active":""}`} key={lesson.id} onClick={()=>setSelectedId(lesson.id)}><b>{completed.includes(lesson.id)?"✓":index+1}</b><span>{lesson.title}<small>{completed.includes(lesson.id)?"Completed":"Lesson"}</small></span></button>)}</aside></div></div>;
+  return <div className="learning-page"><header><Brand/><div className="learning-progress">Course progress <b>{progress}%</b><i><b style={{width:`${progress}%`}}/></i></div><NotificationCenter role="student" onNavigate={()=>go("/dashboard/student/payments")}/></header><div className="learning-layout"><main>{error&&<p className="form-error">{error}</p>}{selected?<><div className={`learning-video ${visual.tone}`}><div className="lesson-material"><span>LESSON {selectedIndex+1}</span><h2>{selected.title}</h2><p>{selected.content||"Lesson material will be added by your instructor."}</p></div></div><div className="lesson-heading"><div><h1>{selected.title}</h1><p>{course?.title} · {course?.duration_weeks} weeks</p></div><div className="lesson-navigation"><button className="button secondary" disabled={selectedIndex<=0} onClick={()=>setSelectedId(lessons[selectedIndex-1]?.id??"")}>Previous</button><button className="button primary" disabled={completed.includes(selected.id)||saving} onClick={()=>void completeLesson()}>{saving?"Saving...":completed.includes(selected.id)?"Completed":"Mark complete & next"} <ArrowRight/></button></div></div></>:<div className="panel"><h2>No published lessons yet</h2><p>Your instructor has not published lessons for this course.</p></div>}</main><aside><h2>Course content</h2>{course&&<p>{lessons.length} lessons · {progress}% complete</p>}{lessons.map((lesson,index)=><button className={`lesson-list-item ${selectedId===lesson.id?"active":""}`} key={lesson.id} onClick={()=>setSelectedId(lesson.id)}><b>{completed.includes(lesson.id)?"✓":index+1}</b><span>{lesson.title}<small>{completed.includes(lesson.id)?"Completed":"Lesson"}</small></span></button>)}</aside></div></div>;
 }
 
 function PaymentCallback() {
@@ -1063,6 +1492,25 @@ function GenericPage({title,copy}:{title:string;copy:string}) {
   return <Shell><section className="page-hero"><div className="container"><span>BARGAZAL TECH ACADEMY</span><h1>{title}</h1><p>{copy}</p></div></section><section className="section"><div className="container prose"><p>{copy}</p></div></section></Shell>;
 }
 
+function ContactPage() {
+  const [emailLink,setEmailLink]=useState("");
+  const sendMessage=(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    const fields=new FormData(event.currentTarget);
+    const subject=String(fields.get("subject")??"Academy enquiry").trim()||"Academy enquiry";
+    const body=[
+      `Name: ${String(fields.get("name")??"").trim()}`,
+      `Reply email: ${String(fields.get("email")??"").trim()}`,
+      "",
+      String(fields.get("message")??"").trim(),
+    ].join("\n");
+    const link=`mailto:contact@bargazal.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    setEmailLink(link);
+    location.href=link;
+  };
+  return <Shell><section className="page-hero"><div className="container"><span>BARGAZAL TECH ACADEMY</span><h1>Contact the Academy</h1><p>Send an admissions, course, or learner-support enquiry.</p></div></section><section className="section"><div className="container contact-content"><div><h2>How can we help?</h2><p>Your default email app will open with your message addressed to the Academy team. Review it and press Send there.</p><p><a href="mailto:contact@bargazal.com">contact@bargazal.com</a></p></div><form className="contact-form" onSubmit={sendMessage}><label>Your name<input name="name" autoComplete="name" required /></label><label>Your email<input name="email" type="email" autoComplete="email" required /></label><label>Subject<input name="subject" required /></label><label>Message<textarea name="message" rows={6} required /></label><button className="button primary" type="submit">Open email to send <ArrowRight /></button>{emailLink&&<p className="success-text">If your email app did not open, <a href={emailLink}>open your message draft</a>.</p>}</form></div></section></Shell>;
+}
+
 function App() {
   const path=usePath();
   if(path==="/") return <Home />;
@@ -1072,6 +1520,7 @@ function App() {
   if(path==="/payment/callback") return <PaymentCallback />;
   if(path==="/login") return <Login />;
   if(path==="/register") return <Register />;
+  if(path==="/contact") return <ContactPage />;
   if(path==="/dashboard/student"||path.startsWith("/dashboard/student/")) return <Portal role="student"/>;
   if(path==="/dashboard/instructor"||path.startsWith("/dashboard/instructor/")) return <Portal role="instructor"/>;
   if(path==="/dashboard/admin"||path.startsWith("/dashboard/admin/")) return <Portal role="admin"/>;

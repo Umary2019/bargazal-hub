@@ -38,6 +38,7 @@ deploying:
 2. `supabase/migrations/20261220000000_academy_roles_and_payments.sql`
 3. `supabase/migrations/20261220000001_academy_lesson_progress.sql`
 4. `supabase/migrations/20261220000002_academy_cohorts.sql`
+5. `supabase/migrations/20261220000003_academy_profile_updates.sql`
 
 Academy roles are isolated in
 `academy_user_roles`; grant the initial administrator role from the Supabase SQL
