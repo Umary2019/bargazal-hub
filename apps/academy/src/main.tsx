@@ -273,11 +273,11 @@ function Apply() {
         setCohortSupportAvailable(true);
         setCohortWarning("");
       }
-      const {data:authData,error:authError}=await client.auth.getUser();
+      const {data:authData,error:authError}=await client.auth.getSession();
       if(authError)throw authError;
       if(!active)return;
       setCohortId("");
-      setSignedInEmail(authData.user?.email??"");
+      setSignedInEmail(authData.session?.user.email??"");
     };
     setError("");
     setCohortWarning("");

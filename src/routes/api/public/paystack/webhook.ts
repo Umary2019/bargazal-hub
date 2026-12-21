@@ -21,89 +21,25 @@ type PaystackEvent = {
   };
 };
 
-async function handleAcademyPaystackEvent(payload: PaystackEvent) {
-  const transaction = payload.data;
-  const reference = transaction?.reference;
-  const applicationId = transaction?.metadata?.academy_application_id;
-  if (payload.event !== "charge.success" && payload.event !== "charge.failed") {
-    return new Response("Ignored");
-  }
-  if (payload.event === "charge.success" && transaction?.status !== "success") {
-    return new Response("Ignored");
-  }
-  if (!reference || !applicationId) {
-    return new Response("Missing Academy payment metadata", { status: 400 });
-  }
-  const academyUrl = process.env["ACADEMY_SUPABASE_URL"];
-  const academyServiceKey = process.env["ACADEMY_SUPABASE_SERVICE_ROLE_KEY"];
-  if (!academyUrl || !academyServiceKey) {
-    console.error("Academy Paystack webhook database is not configured");
-    return new Response("Academy payment settlement is not configured", { status: 503 });
-  }
-
+async function forwardAcademyPaystackEvent(body: string, signature: string) {
   try {
-    const { createClient } = await import("@supabase/supabase-js");
-    const academyAdmin = createClient(academyUrl, academyServiceKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
+    const response = await fetch("https://academy.bargazalandsonstechs.me/api/paystack/webhook", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-paystack-signature": signature,
+      },
+      body,
     });
-    const { data: payment, error: paymentError } = await academyAdmin
-      .from("academy_payments")
-      .select("id,application_id,amount_minor,currency,status")
-      .eq("reference", reference)
-      .maybeSingle();
-    if (paymentError) throw paymentError;
-    if (!payment) return new Response("Academy payment reference not found", { status: 404 });
-    if (payment.application_id !== applicationId) {
-      return new Response("Academy application does not match payment", { status: 400 });
+    const responseBody = (await response.text()).trim();
+    if (!response.ok || (responseBody !== "OK" && responseBody !== "Ignored")) {
+      console.error("Academy Paystack webhook forwarding failed", response.status);
+      return new Response("Academy payment event could not be processed", { status: 502 });
     }
-
-    if (payload.event === "charge.success") {
-      const amountMinor = transaction.amount;
-      const currency = transaction.currency?.toUpperCase();
-      if (
-        !Number.isSafeInteger(amountMinor) ||
-        amountMinor !== payment.amount_minor ||
-        currency !== payment.currency ||
-        currency !== "NGN"
-      ) {
-        return new Response("Academy payment amount or currency mismatch", { status: 400 });
-      }
-
-      const { data: settled, error: settlementError } = await academyAdmin.rpc(
-        "academy_settle_payment" as never,
-        {
-          _reference: reference,
-          _amount_minor: amountMinor,
-          _channel: transaction.channel ?? "online",
-          _paid_at: transaction.paid_at ?? new Date().toISOString(),
-        } as never,
-      );
-      if (settlementError) throw settlementError;
-      if (!(settled as { ok?: boolean } | null)?.ok) {
-        throw new Error("Academy payment settlement was not confirmed");
-      }
-      return new Response("OK");
-    }
-
-    if (payment.status !== "paid") {
-      const { error: updatePaymentError } = await academyAdmin
-        .from("academy_payments")
-        .update({ status: "failed" })
-        .eq("id", payment.id)
-        .eq("status", "pending");
-      if (updatePaymentError) throw updatePaymentError;
-      const { error: updateApplicationError } = await academyAdmin
-        .from("academy_applications")
-        .update({ payment_status: "failed", payment_reference: reference })
-        .eq("id", payment.application_id)
-        .eq("payment_reference", reference)
-        .neq("payment_status", "paid");
-      if (updateApplicationError) throw updateApplicationError;
-    }
-    return new Response("OK");
+    return new Response(responseBody);
   } catch (error) {
-    console.error("Academy Paystack webhook settlement failed", error);
-    return new Response("Academy payment settlement failed", { status: 500 });
+    console.error("Academy Paystack webhook forwarding failed", error);
+    return new Response("Academy payment event could not be forwarded", { status: 502 });
   }
 }
 
@@ -133,7 +69,7 @@ export const Route = createFileRoute("/api/public/paystack/webhook")({
             "academy_application_id",
           )
         ) {
-          return handleAcademyPaystackEvent(payload);
+          return forwardAcademyPaystackEvent(body, signature);
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

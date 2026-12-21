@@ -86,11 +86,12 @@ Configure these variables in the Academy Vercel project:
 
 For the existing Bargazal Paystack integration, keep its Paystack webhook URL
 pointing to the Hub's existing `/api/public/paystack/webhook` endpoint. That
-handler dispatches events carrying `academy_application_id` metadata to the
-Academy settlement RPC, while invoice events continue through the Hub's
-existing settlement path. Add `ACADEMY_SUPABASE_URL` and
-`ACADEMY_SUPABASE_SERVICE_ROLE_KEY` to the Hub Vercel project's server-side
-environment so that webhook can reach only the Academy database for Academy
-payments. The Academy project still needs `PAYSTACK_SECRET_KEY` for its
-transaction initialization and verification handlers. Never put a service-role
-key or Paystack secret in a `VITE_*` variable or commit either secret.
+handler forwards events carrying `academy_application_id` metadata, including
+the original signed body, to the Academy webhook endpoint. Invoice events
+continue through the Hub's existing settlement path. This reuses the existing
+Paystack secret without copying the Academy service-role key into the Hub
+project; the Academy webhook uses its existing Academy Supabase environment.
+The Academy project must use the same `PAYSTACK_SECRET_KEY` for its transaction
+initialization, verification, and webhook signature validation. Never put a
+service-role key or Paystack secret in a `VITE_*` variable or commit either
+secret.
