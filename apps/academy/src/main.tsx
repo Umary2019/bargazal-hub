@@ -9,6 +9,7 @@ import {
 import "./styles.css";
 import "./learning.css";
 import { supabase, supabaseConfigured } from "./supabase";
+import { getAcademyNextPath } from "./auth-flow";
 
 type Programme = {
   slug: string;
@@ -225,6 +226,7 @@ function Apply() {
   const [cohortWarning,setCohortWarning]=useState("");
   const [paymentError,setPaymentError]=useState("");
   const [paymentLoading,setPaymentLoading]=useState(false);
+  const [applicationLoading,setApplicationLoading]=useState(false);
   const [applicationId,setApplicationId]=useState("");
   const [signedInEmail,setSignedInEmail]=useState("");
   const courseSlug=new URLSearchParams(location.search).get("course")??"web-development";
@@ -305,68 +307,111 @@ function Apply() {
   const submit=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     setError("");
+    const formData=new FormData(event.currentTarget);
     if(!supabase){setError("Academy applications require the configured Academy account and database.");return;}
     if(courseFee===null){setError("Course pricing is still loading. Please try again.");return;}
-    const {data:authData,error:authError}=await supabase.auth.getUser();
-    if(authError||!authData.user){go(`/login?next=${encodeURIComponent(location.pathname+location.search)}`);return;}
-    const data=new FormData(event.currentTarget);
-    if(!courseId){setError("Course details are unavailable. Reload the page and try again.");return;}
-    const id=crypto.randomUUID();
-    const {error:insertError}=await supabase.from("academy_applications").insert({
-      id,
-      applicant_id:authData.user.id,
-      full_name:String(data.get("fullName")??""),
-      email:authData.user.email??String(data.get("email")??""),
-      phone:String(data.get("phone")??""),
-      course_id:courseId,
-      ...(cohortSupportAvailable?{cohort_id:String(data.get("cohortId")??"")||null}:{}),
-    });
-    if(insertError){setError(insertError.message);return;}
-    setApplicationId(id);
-    setSubmitted(true);
+    setApplicationLoading(true);
+    try{
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+      if(sessionError)throw sessionError;
+      if(!sessionData.session){
+        go(`/login?next=${encodeURIComponent(location.pathname+location.search)}`);
+        return;
+      }
+      const {data:authData,error:authError}=await supabase.auth.getUser();
+      if(authError)throw authError;
+      if(!authData.user){
+        go(`/login?next=${encodeURIComponent(location.pathname+location.search)}`);
+        return;
+      }
+      if(!courseId)throw new Error("Course details are unavailable. Reload the page and try again.");
+      const id=crypto.randomUUID();
+      const {error:insertError}=await supabase.from("academy_applications").insert({
+        id,
+        applicant_id:authData.user.id,
+        full_name:String(formData.get("fullName")??""),
+        email:authData.user.email??String(formData.get("email")??""),
+        phone:String(formData.get("phone")??""),
+        course_id:courseId,
+        ...(cohortSupportAvailable?{cohort_id:String(formData.get("cohortId")??"")||null}:{}),
+      });
+      if(insertError)throw insertError;
+      setApplicationId(id);
+      setSubmitted(true);
+    }catch(reason){
+      setError(errorMessage(reason,"Unable to submit your application. Please try again."));
+    }finally{
+      setApplicationLoading(false);
+    }
   };
   if(submitted)return <Shell><section className="success-state"><CircleCheck /><h1>Application received</h1><p>Your application is recorded. Continue to secure Paystack checkout for the course fee of ₦{((courseFee??0)/100).toLocaleString()}.</p>{paymentError&&<p className="form-error">{paymentError}</p>}<button className="button primary" type="button" onClick={startPayment} disabled={paymentLoading}>{paymentLoading?"Opening Paystack...":"Proceed to payment"} <ArrowRight /></button></section></Shell>;
-  return <Shell><section className="apply-page"><div className="container"><div className="apply-progress"><span className="active">1 Apply</span><i /><span>2 Pay</span><i /><span>3 Confirm</span></div><div className="apply-heading"><span>ADMISSIONS</span><h1>Apply for your course</h1><p>Take the first step towards a brighter future.</p></div><div className="application-layout"><form onSubmit={submit}><h2>Student information</h2><label>Full name *<input name="fullName" autoComplete="name" required /></label><label>Academy account email *<input name="email" type="email" autoComplete="email" value={signedInEmail} readOnly required /></label><label>Phone number *<input name="phone" type="tel" autoComplete="tel" required /></label><label>Intake<select name="cohortId" value={cohortId} onChange={event=>setCohortId(event.target.value)}><option value="">Assign me to the next available intake</option>{cohorts.map(cohort=><option key={cohort.id} value={cohort.id}>{cohort.name} · Starts {new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</option>)}</select></label>{cohortWarning&&<p className="form-error">{cohortWarning} You can still submit without selecting an intake.</p>}{!cohorts.length&&courseId&&!cohortWarning&&<small>No open intakes yet. Admissions can assign your cohort after review.</small>}{error&&<p className="form-error">{error}</p>}{supabase&&!signedInEmail&&<p><Link to={`/login?next=${encodeURIComponent(location.pathname+location.search)}`}>Sign in</Link> with your Academy account to apply.</p>}<button className="button primary" type="submit" disabled={!supabase||courseFee===null||!signedInEmail}>Save & continue <ArrowRight /></button></form><aside><h2>Selected course</h2><div className="selected-course"><CourseVisual course={selectedCourse} /><div><b>{selectedCourse.title}</b><span>{selectedCourse.weeks} weeks · {selectedCourse.level}</span><strong>{courseFee===null?"Loading fee...":`₦${(courseFee/100).toLocaleString()}`}</strong></div></div><p>Payment and confirmation are the next steps in the admissions journey.</p></aside></div></div></section></Shell>;
+  return <Shell><section className="apply-page"><div className="container"><div className="apply-progress"><span className="active">1 Apply</span><i /><span>2 Pay</span><i /><span>3 Confirm</span></div><div className="apply-heading"><span>ADMISSIONS</span><h1>Apply for your course</h1><p>Take the first step towards a brighter future.</p></div><div className="application-layout"><form onSubmit={submit}><h2>Student information</h2><label>Full name *<input name="fullName" autoComplete="name" required /></label><label>Academy account email *<input name="email" type="email" autoComplete="email" value={signedInEmail} readOnly required /></label><label>Phone number *<input name="phone" type="tel" autoComplete="tel" required /></label><label>Intake<select name="cohortId" value={cohortId} onChange={event=>setCohortId(event.target.value)}><option value="">Assign me to the next available intake</option>{cohorts.map(cohort=><option key={cohort.id} value={cohort.id}>{cohort.name} · Starts {new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</option>)}</select></label>{cohortWarning&&<p className="form-error">{cohortWarning} You can still submit without selecting an intake.</p>}{!cohorts.length&&courseId&&!cohortWarning&&<small>No open intakes yet. Admissions can assign your cohort after review.</small>}{error&&<p className="form-error">{error}</p>}{supabase&&!signedInEmail&&<p><Link to={`/login?next=${encodeURIComponent(location.pathname+location.search)}`}>Sign in</Link> with your Academy account to apply.</p>}<button className="button primary" type="submit" disabled={!supabase||courseFee===null||!signedInEmail||applicationLoading}>{applicationLoading?"Saving...":"Save & continue"} <ArrowRight /></button></form><aside><h2>Selected course</h2><div className="selected-course"><CourseVisual course={selectedCourse} /><div><b>{selectedCourse.title}</b><span>{selectedCourse.weeks} weeks · {selectedCourse.level}</span><strong>{courseFee===null?"Loading fee...":`₦${(courseFee/100).toLocaleString()}`}</strong></div></div><p>Payment and confirmation are the next steps in the admissions journey.</p></aside></div></div></section></Shell>;
 }
 
 function Login() {
   const [role,setRole]=useState("student");
   const [error,setError]=useState("");
+  const [submitting,setSubmitting]=useState(false);
+  const nextPath=getAcademyNextPath(location.search,location.origin,"");
+  const registerNextPath=nextPath||"/apply";
   const signIn=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault(); setError("");
     const data=new FormData(event.currentTarget);
     if(!supabase){go(`/dashboard/${role}`);return;}
-    const {data:auth,error:authError}=await supabase.auth.signInWithPassword({email:String(data.get("email")),password:String(data.get("password"))});
-    if(authError){setError(authError.message);return;}
-    const {data:profile,error:roleError}=await supabase.from("academy_user_roles").select("role").eq("user_id",auth.user.id).maybeSingle();
-    if(roleError){setError(roleError.message);await supabase.auth.signOut();return;}
-    const actualRole=(profile?.role as "student"|"instructor"|"admin"|undefined);
-    if(!actualRole){setError("This account has no Academy role. Contact an Academy administrator.");await supabase.auth.signOut();return;}
-    if(actualRole!==role){setError(`This account does not have ${role} access.`);await supabase.auth.signOut();return;}
-    const next=new URLSearchParams(location.search).get("next");
-    if(next?.startsWith("/")&&!next.startsWith("//")){go(next);return;}
-    go(`/dashboard/${actualRole}`);
+    setSubmitting(true);
+    let authenticated=false;
+    try{
+      const {data:auth,error:authError}=await supabase.auth.signInWithPassword({email:String(data.get("email")),password:String(data.get("password"))});
+      if(authError)throw authError;
+      authenticated=true;
+      const {data:profile,error:roleError}=await supabase.from("academy_user_roles").select("role").eq("user_id",auth.user.id).maybeSingle();
+      if(roleError)throw roleError;
+      const actualRole=(profile?.role as "student"|"instructor"|"admin"|undefined);
+      if(!actualRole)throw new Error("This account has no Academy role. Contact an Academy administrator.");
+      if(actualRole!==role)throw new Error(`This account does not have ${role} access.`);
+      go(nextPath||`/dashboard/${actualRole}`);
+    }catch(reason){
+      setError(errorMessage(reason,"Unable to sign in. Please try again."));
+      if(authenticated){
+        const {error:signOutError}=await supabase.auth.signOut();
+        if(signOutError)setError(previous=>`${previous} Sign-out also failed: ${signOutError.message}`);
+      }
+    }finally{
+      setSubmitting(false);
+    }
   };
-  return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>ONE LEARNING COMMUNITY</span><h1>Build skills.<br />Build your future.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={signIn}><span>WELCOME BACK</span><h1>Sign in to Academy</h1><p>Continue to your learning workspace.</p><label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Password<input name="password" type="password" autoComplete="current-password" required /></label><label>Portal<select value={role} onChange={e=>setRole(e.target.value)}><option value="student">Student</option><option value="instructor">Instructor</option><option value="admin">Administrator</option></select></label>{error&&<p className="form-error">{error}</p>}<button className="button primary" type="submit">Sign in <ArrowRight /></button>{!supabaseConfigured&&<small className="demo-note">Supabase is not configured; portal preview only. Authentication and payments are disabled.</small>}<small className="demo-note">New to the Academy? <Link to="/register">Create an account</Link></small></form></main></div>;
+  return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>ONE LEARNING COMMUNITY</span><h1>Build skills.<br />Build your future.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={signIn}><span>WELCOME BACK</span><h1>Sign in to Academy</h1><p>Continue to your learning workspace.</p><label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Password<input name="password" type="password" autoComplete="current-password" required /></label><label>Portal<select value={role} onChange={e=>setRole(e.target.value)}><option value="student">Student</option><option value="instructor">Instructor</option><option value="admin">Administrator</option></select></label>{error&&<p className="form-error">{error}</p>}<button className="button primary" type="submit" disabled={submitting}>{submitting?"Signing in...":"Sign in"} <ArrowRight /></button>{!supabaseConfigured&&<small className="demo-note">Supabase is not configured; portal preview only. Authentication and payments are disabled.</small>}<small className="demo-note">New to the Academy? <Link to={`/register?next=${encodeURIComponent(registerNextPath)}`}>Create an account</Link></small></form></main></div>;
 }
 
 function Register() {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const [submitting,setSubmitting]=useState(false);
+  const nextPath=getAcademyNextPath(location.search,location.origin);
   const register=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setError("");setNotice("");
     if(!supabase){setError("Account registration is unavailable until the Academy database is configured.");return;}
     const data=new FormData(event.currentTarget);
-    const {data:result,error:registerError}=await supabase.auth.signUp({
-      email:String(data.get("email")),
-      password:String(data.get("password")),
-      options:{data:{full_name:String(data.get("fullName")),phone:String(data.get("phone"))}},
-    });
-    if(registerError){setError(registerError.message);return;}
-    if(result.session)go("/apply");
-    else setNotice("Check your email to confirm your Academy account, then sign in to apply.");
+    setSubmitting(true);
+    try{
+      const {data:result,error:registerError}=await supabase.auth.signUp({
+        email:String(data.get("email")),
+        password:String(data.get("password")),
+        options:{
+          data:{full_name:String(data.get("fullName")),phone:String(data.get("phone"))},
+          emailRedirectTo:new URL(nextPath,location.origin).toString(),
+        },
+      });
+      if(registerError)throw registerError;
+      if(result.session)go(nextPath);
+      else setNotice("Account created. Check your email to confirm it; the link will return you to your application.");
+    }catch(reason){
+      setError(errorMessage(reason,"Unable to create your Academy account. Please try again."));
+    }finally{
+      setSubmitting(false);
+    }
   };
-  return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>START LEARNING</span><h1>Your next skill<br />starts here.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={register}><span>CREATE ACCOUNT</span><h1>Join the Academy</h1><p>Create a student account to submit an application and track your learning.</p><label>Full name<input name="fullName" autoComplete="name" required /></label><label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Phone number<input name="phone" type="tel" autoComplete="tel" required /></label><label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<button className="button primary" type="submit">Create account <ArrowRight /></button><small className="demo-note">Already registered? <Link to="/login">Sign in</Link></small></form></main></div>;
+  return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>START LEARNING</span><h1>Your next skill<br />starts here.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={register}><span>CREATE ACCOUNT</span><h1>Join the Academy</h1><p>Create a student account to submit an application and track your learning.</p><label>Full name<input name="fullName" autoComplete="name" required /></label><label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Phone number<input name="phone" type="tel" autoComplete="tel" required /></label><label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<button className="button primary" type="submit" disabled={submitting}>{submitting?"Creating account...":"Create account"} <ArrowRight /></button><small className="demo-note">Already registered? <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link></small></form></main></div>;
 }
 
 const roleNav = {

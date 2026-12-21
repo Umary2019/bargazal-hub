@@ -31,8 +31,9 @@ Deployment and DNS changes require account access and explicit authorization. No
 
 ## Supabase migrations and Academy roles
 
-Apply these migrations to the Academy Supabase project, in order, before
-deploying:
+Apply these migrations to the existing Bargazal Supabase project used by the
+Academy app, in order, before deploying. No separate Supabase project or new
+keys are required:
 
 1. `supabase/migrations/20261219000000_academy_foundation.sql`
 2. `supabase/migrations/20261220000000_academy_roles_and_payments.sql`
@@ -51,6 +52,13 @@ from auth.users
 where email = 'admin@example.com'
 on conflict (user_id) do update set role = excluded.role;
 ```
+
+In Supabase Authentication settings, enable email sign-ups and add
+`https://academy.bargazalandsonstechs.me/**` to the allowed redirect URLs.
+Keep existing redirect URLs for the main Bargazal app. The Academy sends
+confirmation links back to the requested course application. Configure
+production email delivery if confirmation is enabled; users must confirm before
+they can sign in.
 
 Provision instructors in the same role table, then assign each instructor to
 their courses (both steps require the Academy administrator's database access):
@@ -72,7 +80,8 @@ on conflict do nothing;
 
 ## Environment variables and Paystack
 
-Configure these variables in the Academy Vercel project:
+Configure these variables in the Academy Vercel project, reusing the existing
+Bargazal Supabase and Paystack credentials:
 
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the browser client.
 - The standalone Academy build uses the domain root by default; the parent Hub
