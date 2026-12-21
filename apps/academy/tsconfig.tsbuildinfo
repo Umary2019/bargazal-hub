@@ -1,1 +1,1 @@
-{"root":["./src/main.tsx","./src/supabase.ts","./src/server/paystack-admin.ts"],"version":"5.9.3"}
+{"root":["./src/auth-flow.ts","./src/main.tsx","./src/supabase.ts","./src/server/paystack-admin.ts"],"version":"5.9.3"}

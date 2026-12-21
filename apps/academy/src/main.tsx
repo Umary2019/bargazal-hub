@@ -229,6 +229,7 @@ function Apply() {
   const [applicationLoading,setApplicationLoading]=useState(false);
   const [applicationId,setApplicationId]=useState("");
   const [signedInEmail,setSignedInEmail]=useState("");
+  const [signedInRole,setSignedInRole]=useState<"student"|"instructor"|"admin"|null>(null);
   const courseSlug=new URLSearchParams(location.search).get("course")??"web-development";
   const [course,setCourse]=useState<AcademyCourse|null>(null);
   const [courseFee,setCourseFee]=useState<number|null>(null);
@@ -279,13 +280,27 @@ function Apply() {
       if(authError)throw authError;
       if(!active)return;
       setCohortId("");
-      setSignedInEmail(authData.session?.user.email??"");
+      const user=authData.session?.user;
+      let academyRole:"student"|"instructor"|"admin"|null=null;
+      if(user){
+        const {data:roleData,error:roleError}=await client.from("academy_user_roles")
+          .select("role")
+          .eq("user_id",user.id)
+          .maybeSingle();
+        if(roleError)throw roleError;
+        academyRole=(roleData?.role as "student"|"instructor"|"admin"|undefined)??null;
+      }
+      if(!active)return;
+      setSignedInEmail(user?.email??"");
+      setSignedInRole(academyRole);
     };
     setError("");
     setCohortWarning("");
     setCourse(null);
     setCourseId("");
     setCourseFee(null);
+    setSignedInEmail("");
+    setSignedInRole(null);
     void load().catch(e=>{if(active)setError(errorMessage(e,"Unable to load application options."));});
     return ()=>{active=false;};
   },[courseSlug]);
@@ -318,6 +333,11 @@ function Apply() {
         go(`/login?next=${encodeURIComponent(location.pathname+location.search)}`);
         return;
       }
+      if(signedInRole!=="student"){
+        throw new Error(signedInRole
+          ? "Only student accounts can submit course applications. Sign in with a student account."
+          : "This account has no Academy role. Contact an Academy administrator.");
+      }
       const {data:authData,error:authError}=await supabase.auth.getUser();
       if(authError)throw authError;
       if(!authData.user){
@@ -345,7 +365,7 @@ function Apply() {
     }
   };
   if(submitted)return <Shell><section className="success-state"><CircleCheck /><h1>Application received</h1><p>Your application is recorded. Continue to secure Paystack checkout for the course fee of ₦{((courseFee??0)/100).toLocaleString()}.</p>{paymentError&&<p className="form-error">{paymentError}</p>}<button className="button primary" type="button" onClick={startPayment} disabled={paymentLoading}>{paymentLoading?"Opening Paystack...":"Proceed to payment"} <ArrowRight /></button></section></Shell>;
-  return <Shell><section className="apply-page"><div className="container"><div className="apply-progress"><span className="active">1 Apply</span><i /><span>2 Pay</span><i /><span>3 Confirm</span></div><div className="apply-heading"><span>ADMISSIONS</span><h1>Apply for your course</h1><p>Take the first step towards a brighter future.</p></div><div className="application-layout"><form onSubmit={submit}><h2>Student information</h2><label>Full name *<input name="fullName" autoComplete="name" required /></label><label>Academy account email *<input name="email" type="email" autoComplete="email" value={signedInEmail} readOnly required /></label><label>Phone number *<input name="phone" type="tel" autoComplete="tel" required /></label><label>Intake<select name="cohortId" value={cohortId} onChange={event=>setCohortId(event.target.value)}><option value="">Assign me to the next available intake</option>{cohorts.map(cohort=><option key={cohort.id} value={cohort.id}>{cohort.name} · Starts {new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</option>)}</select></label>{cohortWarning&&<p className="form-error">{cohortWarning} You can still submit without selecting an intake.</p>}{!cohorts.length&&courseId&&!cohortWarning&&<small>No open intakes yet. Admissions can assign your cohort after review.</small>}{error&&<p className="form-error">{error}</p>}{supabase&&!signedInEmail&&<p><Link to={`/login?next=${encodeURIComponent(location.pathname+location.search)}`}>Sign in</Link> with your Academy account to apply.</p>}<button className="button primary" type="submit" disabled={!supabase||courseFee===null||!signedInEmail||applicationLoading}>{applicationLoading?"Saving...":"Save & continue"} <ArrowRight /></button></form><aside><h2>Selected course</h2><div className="selected-course"><CourseVisual course={selectedCourse} /><div><b>{selectedCourse.title}</b><span>{selectedCourse.weeks} weeks · {selectedCourse.level}</span><strong>{courseFee===null?"Loading fee...":`₦${(courseFee/100).toLocaleString()}`}</strong></div></div><p>Payment and confirmation are the next steps in the admissions journey.</p></aside></div></div></section></Shell>;
+  return <Shell><section className="apply-page"><div className="container"><div className="apply-progress"><span className="active">1 Apply</span><i /><span>2 Pay</span><i /><span>3 Confirm</span></div><div className="apply-heading"><span>ADMISSIONS</span><h1>Apply for your course</h1><p>Take the first step towards a brighter future.</p></div><div className="application-layout"><form onSubmit={submit}><h2>Student information</h2><label>Full name *<input name="fullName" autoComplete="name" required /></label><label>Academy account email *<input name="email" type="email" autoComplete="email" value={signedInEmail} readOnly required /></label><label>Phone number *<input name="phone" type="tel" autoComplete="tel" required /></label><label>Intake<select name="cohortId" value={cohortId} onChange={event=>setCohortId(event.target.value)}><option value="">Assign me to the next available intake</option>{cohorts.map(cohort=><option key={cohort.id} value={cohort.id}>{cohort.name} · Starts {new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</option>)}</select></label>{cohortWarning&&<p className="form-error">{cohortWarning} You can still submit without selecting an intake.</p>}  {!cohorts.length&&courseId&&!cohortWarning&&<small>No open intakes yet. Admissions can assign your cohort after review.</small>}{signedInEmail&&signedInRole&&signedInRole!=="student"&&<p className="form-error">This account has {signedInRole} access. Only student accounts can submit applications.</p>}{signedInEmail&&!signedInRole&&<p className="form-error">This account has no Academy role. Contact an Academy administrator.</p>}{error&&<p className="form-error">{error}</p>}{supabase&&!signedInEmail&&<p><Link to={`/login?next=${encodeURIComponent(location.pathname+location.search)}`}>Sign in</Link> with your Academy account to apply.</p>}<button className="button primary" type="submit" disabled={!supabase||courseFee===null||!signedInEmail||signedInRole!=="student"||applicationLoading}>{applicationLoading?"Saving...":"Save & continue"} <ArrowRight /></button></form><aside><h2>Selected course</h2><div className="selected-course"><CourseVisual course={selectedCourse} /><div><b>{selectedCourse.title}</b><span>{selectedCourse.weeks} weeks · {selectedCourse.level}</span><strong>{courseFee===null?"Loading fee...":`₦${(courseFee/100).toLocaleString()}`}</strong></div></div><p>Payment and confirmation are the next steps in the admissions journey.</p></aside></div></div></section></Shell>;
 }
 
 function Login() {
@@ -387,37 +407,100 @@ function Register() {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [submitting,setSubmitting]=useState(false);
+  const [verificationEmail,setVerificationEmail]=useState("");
+  const [verificationCode,setVerificationCode]=useState("");
+  const [verifying,setVerifying]=useState(false);
+  const [resending,setResending]=useState(false);
   const nextPath=getAcademyNextPath(location.search,location.origin);
+  const verifySignupCode=async(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();setError("");setNotice("");
+    if(!supabase){setError("Email verification is unavailable until the Academy database is configured.");return;}
+    const token=verificationCode.trim();
+    if(!/^\d{6,8}$/.test(token)){setError("Enter the 6–8 digit code from your email.");return;}
+    setVerifying(true);
+    try{
+      const {data:result,error:verifyError}=await supabase.auth.verifyOtp({
+        email:verificationEmail,
+        token,
+        type:"email",
+      });
+      if(verifyError)throw verifyError;
+      if(!result.user)throw new Error("The verification code was accepted, but no Academy account was returned.");
+      if(!result.session){
+        go(`/login?next=${encodeURIComponent(nextPath)}`);
+        return;
+      }
+      go(nextPath);
+    }catch(reason){
+      setError(errorMessage(reason,"Unable to verify the code. Check it and try again."));
+    }finally{
+      setVerifying(false);
+    }
+  };
+  const resendSignupCode=async()=>{
+    setError("");setNotice("");
+    if(!supabase){setError("Email verification is unavailable until the Academy database is configured.");return;}
+    setResending(true);
+    try{
+      const {error:resendError}=await supabase.auth.resend({type:"signup",email:verificationEmail});
+      if(resendError)throw resendError;
+      setVerificationCode("");
+      setNotice("A new verification code has been sent. Check your inbox and spam folder.");
+    }catch(reason){
+      setError(errorMessage(reason,"Unable to resend the verification code. Please try again."));
+    }finally{
+      setResending(false);
+    }
+  };
   const register=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setError("");setNotice("");
     if(!supabase){setError("Account registration is unavailable until the Academy database is configured.");return;}
     const data=new FormData(event.currentTarget);
+    const email=String(data.get("email")).trim();
     setSubmitting(true);
     try{
       const {data:result,error:registerError}=await supabase.auth.signUp({
-        email:String(data.get("email")),
+        email,
         password:String(data.get("password")),
-        options:{
-          data:{full_name:String(data.get("fullName")),phone:String(data.get("phone"))},
-          emailRedirectTo:new URL(nextPath,location.origin).toString(),
-        },
+        options:{data:{full_name:String(data.get("fullName")),phone:String(data.get("phone"))}},
       });
-      if(registerError)throw registerError;
-      if(result.session)go(nextPath);
-      else setNotice("Account created. Check your email to confirm it; the link will return you to your application.");
+      if(registerError){
+        if(!/already registered|already exists/i.test(registerError.message))throw registerError;
+        const {error:resendError}=await supabase.auth.resend({type:"signup",email});
+        if(resendError)throw resendError;
+        setVerificationEmail(email);
+        setNotice("If this account still needs verification, a new code has been sent. If it is already verified, sign in instead.");
+        return;
+      }
+      if(result.user?.identities?.length===0){
+        const {error:resendError}=await supabase.auth.resend({type:"signup",email});
+        if(resendError)throw resendError;
+        setVerificationEmail(email);
+        setNotice("If this account still needs verification, a new code has been sent. If it is already verified, sign in instead.");
+        return;
+      }
+      if(result.session){
+        const {error:signOutError}=await supabase.auth.signOut();
+        if(signOutError)throw signOutError;
+        throw new Error("No verification code was sent because email confirmation is disabled. Enable it in Lovable and use an unverified email to test.");
+      }
+      setVerificationEmail(email);
+      setVerificationCode("");
+      setNotice("We sent a verification code. Enter it below to confirm your email and continue.");
     }catch(reason){
       setError(errorMessage(reason,"Unable to create your Academy account. Please try again."));
     }finally{
       setSubmitting(false);
     }
   };
+  if(verificationEmail)return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>VERIFY YOUR EMAIL</span><h1>One quick step<br />to get started.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={verifySignupCode}><span>EMAIL VERIFICATION</span><h1>Enter your code</h1><p>We sent a verification code to <b>{verificationEmail}</b>. Enter it here to verify your account and continue.</p><label>Verification code<input name="verificationCode" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" minLength={6} maxLength={8} value={verificationCode} onChange={event=>setVerificationCode(event.target.value.replace(/\D/g,"").slice(0,8))} required /></label>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<button className="button primary" type="submit" disabled={verifying}>{verifying?"Verifying...":"Verify and continue"} <ArrowRight /></button><button className="button secondary" type="button" onClick={()=>void resendSignupCode()} disabled={resending}>{resending?"Sending code...":"Resend code"}</button><button className="button secondary" type="button" onClick={()=>{setVerificationEmail("");setVerificationCode("");setNotice("");setError("");}}>Use a different email</button><small className="demo-note">Already verified? <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link></small></form></main></div>;
   return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>START LEARNING</span><h1>Your next skill<br />starts here.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={register}><span>CREATE ACCOUNT</span><h1>Join the Academy</h1><p>Create a student account to submit an application and track your learning.</p><label>Full name<input name="fullName" autoComplete="name" required /></label><label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Phone number<input name="phone" type="tel" autoComplete="tel" required /></label><label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<button className="button primary" type="submit" disabled={submitting}>{submitting?"Creating account...":"Create account"} <ArrowRight /></button><small className="demo-note">Already registered? <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link></small></form></main></div>;
 }
 
 const roleNav = {
   student: [["Dashboard","dashboard"],["My Courses","courses"],["Assessments","assessments"],["Certificates","certificates"],["Payments","payments"],["Profile","profile"]],
   instructor: [["Dashboard","dashboard"],["My Classes","classes"],["Content Manager","content"],["Gradebook","gradebook"],["Attendance","attendance"]],
-  admin: [["Dashboard","dashboard"],["Applications","applications"],["Students","students"],["Instructors","instructors"],["Courses & Cohorts","courses"],["Payments","payments"],["Certificates","certificates"]],
+  admin: [["Dashboard","dashboard"],["Users & Roles","users"],["Applications","applications"],["Students","students"],["Instructors","instructors"],["Courses & Cohorts","courses"],["Payments","payments"],["Certificates","certificates"]],
 };
 
 function NotificationCenter({role,onNavigate}:{role:"student"|"instructor"|"admin";onNavigate:(section:string)=>void}) {
@@ -546,9 +629,9 @@ function Portal({role}:{role:"student"|"instructor"|"admin"}) {
   const pageMatches=nav.filter(([label])=>label.toLowerCase().includes(query.trim().toLowerCase()));
   if(!authorized)return <div className="success-state">{accessError?<><p className="form-error">{accessError}</p><button className="button secondary" onClick={()=>location.reload()}>Retry</button></>:<p>Checking Academy access...</p>}</div>;
   const initials=title.split(/\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase();
-  return <div className="portal"><aside><Brand /><nav>{nav.map(([label,key])=><button className={section===key?"active":""} key={key} onClick={()=>goSection(key)}>{key==="dashboard"?<LayoutDashboard/>:key==="courses"?<BookOpen/>:key==="students"||key==="classes"?<Users/>:key==="payments"?<CreditCard/>:<CalendarDays/>}<span>{label}</span></button>)}</nav><button className="portal-signout" onClick={async()=>{if(supabase){const {error}=await supabase.auth.signOut();if(error){setPortalError(error.message);return;}}go("/login");}}>Sign out</button></aside>
+  return <div className="portal"><aside><Brand /><nav>{nav.map(([label,key])=><button className={section===key?"active":""} key={key} onClick={()=>goSection(key)}>{key==="dashboard"?<LayoutDashboard/>:key==="courses"?<BookOpen/>:key==="users"||key==="students"||key==="classes"?<Users/>:key==="payments"?<CreditCard/>:<CalendarDays/>}<span>{label}</span></button>)}</nav><button className="portal-signout" onClick={async()=>{if(supabase){const {error}=await supabase.auth.signOut();if(error){setPortalError(error.message);return;}}go("/login");}}>Sign out</button></aside>
     <main><header><div className="portal-search"><Search/><input aria-label="Search portal pages" placeholder={role==="admin"&&section==="applications"?"Search applications or pages...":"Search portal pages..."} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&pageMatches[0]){goSection(pageMatches[0][1]);setQuery("");}}}/>{query&&pageMatches.length>0&&<div className="portal-search-results" role="listbox">{pageMatches.map(([label,key])=><button role="option" key={key} onClick={()=>{goSection(key);setQuery("");}}>{label}</button>)}</div>}</div><NotificationCenter role={role} onNavigate={goSection}/><div className="portal-avatar">{initials}</div><span><b>{title}</b><small>{role}</small></span></header>
-      <section className="portal-content">{portalError&&<p className="form-error">{portalError}</p>}<div className="portal-heading"><div><span>{role.toUpperCase()} PORTAL</span><h1>{activeLabel}</h1><p>{role==="student"?`Welcome back, ${title}. Keep your learning streak going.`:"Manage academy operations and learning activity."}</p></div>{role==="admin"&&<button className="button primary" onClick={()=>goSection("applications")}>+ New application</button>}</div>
+      <section className="portal-content">{portalError&&<p className="form-error">{portalError}</p>}<div className="portal-heading"><div><span>{role.toUpperCase()} PORTAL</span><h1>{activeLabel}</h1><p>{role==="student"?`Welcome back, ${title}. Keep your learning streak going.`:"Manage academy operations and learning activity."}</p></div>{role==="admin"&&<button className="button primary" onClick={()=>goSection("applications")}>Review applications</button>}</div>
         {section==="dashboard"&&<Dashboard role={role}/>}
         {role==="student"&&section==="courses"&&<StudentCourses />}
         {role==="student"&&section==="assessments"&&<Assessments />}
@@ -557,7 +640,7 @@ function Portal({role}:{role:"student"|"instructor"|"admin"}) {
         {role==="student"&&section==="profile"&&<Profile onProfileChange={setTitle} />}
         {role==="instructor"&&["classes","content","gradebook","attendance"].includes(section)&&<InstructorSection section={section}/>}
         {role==="admin"&&section==="applications"&&<>{applicationsError&&<p className="form-error">{applicationsError}</p>}<Applications rows={appRows} setApplications={setApplications}/></>}
-        {role==="admin"&&["students","instructors","courses","payments","certificates"].includes(section)&&<AdminSection section={section}/>}
+        {role==="admin"&&["users","students","instructors","courses","payments","certificates"].includes(section)&&<AdminSection section={section}/>}
       </section>
     </main></div>;
 }
@@ -645,7 +728,7 @@ function Dashboard({role}:{role:"student"|"instructor"|"admin"}) {
   return <><StatCards role={role}/>{role==="student"
     ?<div className="panel"><div className="panel-title"><h2>My courses</h2><Link to="/dashboard/student/courses">View all</Link></div><StudentCourses/></div>
     :role==="admin"
-      ?<div className="dashboard-grid"><AdminRecentApplications/><div className="panel"><h2>Academy operations</h2><p>Review applications, enrolments, payments and course delivery from the administration workspace.</p><div className="dashboard-links"><Link to="/dashboard/admin/applications">Review applications</Link><Link to="/dashboard/admin/students">Manage students</Link><Link to="/dashboard/admin/courses">Manage courses</Link><Link to="/dashboard/admin/payments">View payments</Link></div></div></div>
+      ?<div className="dashboard-grid"><AdminRecentApplications/><div className="panel"><h2>Academy operations</h2><p>Review applications, enrolments, payments and course delivery from the administration workspace.</p><div className="dashboard-links"><Link to="/dashboard/admin/users">Manage users & roles</Link><Link to="/dashboard/admin/applications">Review applications</Link><Link to="/dashboard/admin/students">Manage students</Link><Link to="/dashboard/admin/courses">Manage courses</Link><Link to="/dashboard/admin/payments">View payments</Link></div></div></div>
       :<div className="dashboard-grid"><div className="panel"><h2>Gradebook & submissions</h2><InstructorSection section="gradebook"/></div><div className="panel"><h2>Instructor tools</h2><div className="dashboard-links"><Link to="/dashboard/instructor/classes">My classes</Link><Link to="/dashboard/instructor/content">Content manager</Link><Link to="/dashboard/instructor/attendance">Take attendance</Link></div><p>Class schedules appear here when an Academy timetable is configured.</p></div></div>}
   </>;
 }
@@ -1193,6 +1276,8 @@ function Applications({rows,setApplications}:{rows:string[][];setApplications:Re
 }
 
 function AdminSection({section}:{section:string}) {
+  type AcademyRole="student"|"instructor"|"admin";
+  type AcademyUser={user_id:string;email:string|null;full_name:string|null;role:AcademyRole;created_at:string};
   type Course={id:string;slug:string;title:string;description:string;duration_weeks:number;fee_minor:number;is_published:boolean};
   type Cohort={id:string;course_id:string;name:string;starts_on:string;capacity:number;status:"open"|"closed";filled:number};
   type InstructorChoice={id:string;name:string};
@@ -1201,6 +1286,9 @@ function AdminSection({section}:{section:string}) {
   const [cohorts,setCohorts]=useState<Cohort[]>([]);
   const [instructors,setInstructors]=useState<InstructorChoice[]>([]);
   const [instructorAssignments,setInstructorAssignments]=useState<InstructorAssignment[]>([]);
+  const [academyUsers,setAcademyUsers]=useState<AcademyUser[]>([]);
+  const [roleDrafts,setRoleDrafts]=useState<Record<string,AcademyRole>>({});
+  const [currentUserId,setCurrentUserId]=useState("");
   const [rows,setRows]=useState<string[][]>([]);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
@@ -1215,7 +1303,16 @@ function AdminSection({section}:{section:string}) {
     if(!client){setLoading(false);setError("Administrator data requires the configured Academy database.");return;}
     setLoading(true);setError("");
     try{
-      if(section==="courses"){
+      if(section==="users"){
+        const {data:authData,error:authError}=await client.auth.getUser();
+        if(authError)throw authError;
+        if(!authData.user)throw new Error("Sign in to manage Academy roles.");
+        setCurrentUserId(authData.user.id);
+        const {data:userData,error:userError}=await client.rpc("academy_admin_list_users");
+        if(userError)throw userError;
+        setAcademyUsers((userData??[]) as AcademyUser[]);
+        setRoleDrafts({});
+      }else if(section==="courses"){
         const {data,error:queryError}=await client.from("academy_courses")
           .select("id,slug,title,description,duration_weeks,fee_minor,is_published")
           .order("title");
@@ -1325,6 +1422,27 @@ function AdminSection({section}:{section:string}) {
 
   useEffect(()=>{void load();},[section]);
 
+  const saveUserRole=async(user:AcademyUser)=>{
+    if(!client)return;
+    const role=roleDrafts[user.user_id]??user.role;
+    if(role===user.role)return;
+    setError("");
+    setSaving(true);
+    try{
+      const {error:updateError}=await client.rpc("academy_admin_set_user_role",{
+        _user_id:user.user_id,
+        _role:role,
+      });
+      if(updateError)throw updateError;
+      setAcademyUsers(previous=>previous.map(item=>item.user_id===user.user_id?{...item,role}:item));
+      setRoleDrafts(previous=>({...previous,[user.user_id]:role}));
+    }catch(reason){
+      setError(errorMessage(reason,"Unable to update the Academy role."));
+    }finally{
+      setSaving(false);
+    }
+  };
+
   const assignInstructor=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setError("");
     if(!client)return;
@@ -1433,6 +1551,7 @@ function AdminSection({section}:{section:string}) {
   };
 
   if(loading)return <div className="panel"><p>Loading Academy records...</p></div>;
+  if(section==="users")return <div className="panel"><div className="panel-title"><h2>Academy users & roles</h2><span>{academyUsers.length} account{academyUsers.length===1?"":"s"}</span></div>{error&&<p className="form-error">{error}</p>}<p>Manage roles for accounts that have been added to the Academy. Bargazal accounts without an Academy role are not listed or granted Academy access automatically.</p><div className="table-wrap"><table><thead><tr>{["User","Email","Academy role","Joined","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{academyUsers.map(user=><tr key={user.user_id}><td><b>{user.full_name||"Unnamed user"}</b><br/><small>{user.user_id===currentUserId?"Your account":user.user_id}</small></td><td>{user.email??"No email on record"}</td><td><select aria-label={`Role for ${user.email??user.user_id}`} value={roleDrafts[user.user_id]??user.role} disabled={user.user_id===currentUserId||saving} onChange={event=>{const nextRole=event.target.value;if(nextRole==="student"||nextRole==="instructor"||nextRole==="admin")setRoleDrafts(previous=>({...previous,[user.user_id]:nextRole}));}}><option value="student">Student</option><option value="instructor">Instructor</option><option value="admin">Administrator</option></select>{user.user_id===currentUserId&&<small> Your own role is protected.</small>}</td><td>{new Date(user.created_at).toLocaleDateString()}</td><td><button className="button secondary" type="button" disabled={saving||user.user_id===currentUserId||(roleDrafts[user.user_id]??user.role)===user.role} onClick={()=>void saveUserRole(user)}>{saving?"Saving...":"Save role"}</button></td></tr>)}</tbody></table></div>{!academyUsers.length&&!error&&<p>No users have been assigned an Academy role yet.</p>}</div>;
   if(section==="students")return <div className="panel"><h2>Students</h2>{error&&<p className="form-error">{error}</p>}<Table headers={["Student","Course","Progress","Status"]} rows={rows}/>{!rows.length&&!error&&<p>No enrolled students yet.</p>}</div>;
   if(section==="courses")return <><div className="toolbar"><h2>Courses & cohorts</h2><div className="course-actions"><button className="button secondary" onClick={()=>setShowNewCohort(value=>!value)}>{showNewCohort?"Cancel cohort":"New cohort"}</button><button className="button primary" onClick={()=>setShowNewCourse(value=>!value)}>{showNewCourse?"Cancel course":"New course"}</button></div></div>{showNewCourse&&<form className="panel application-layout" onSubmit={createCourse}><label>Course title<input name="title" required/></label><label>Duration (weeks)<input name="weeks" type="number" min="1" step="1" required/></label><label>Fee (₦)<input name="fee" type="number" min="1" step="0.01" required/></label><label>Description<textarea name="description" rows={3} required/></label><button className="button primary">Create course</button></form>}{showNewCohort&&<form className="panel application-layout" onSubmit={createCohort}><label>Course<select name="courseId" required>{courses.map(course=><option key={course.id} value={course.id}>{course.title}</option>)}</select></label><label>Cohort name<input name="name" placeholder="Cohort 1" required/></label><label>Start date<input name="startsOn" type="date" required/></label><label>Seat capacity<input name="capacity" type="number" min="1" step="1" required/></label><button className="button primary" disabled={!courses.length}>Create cohort</button></form>}{error&&<p className="form-error">{error}</p>}<div className="portal-course-grid">{courses.map(course=>{const visual=programmes.find(programme=>programme.slug===course.slug)??programmes[1];return <article className="panel" key={course.id}><CourseVisual course={visual}/>{editingCourseId===course.id?<div className="application-layout"><label>Title<input value={courseDraft.title} onChange={event=>setCourseDraft(previous=>({...previous,title:event.target.value}))}/></label><label>Duration (weeks)<input type="number" min="1" step="1" value={courseDraft.duration_weeks} onChange={event=>setCourseDraft(previous=>({...previous,duration_weeks:event.target.value}))}/></label><label>Description<textarea rows={3} value={courseDraft.description} onChange={event=>setCourseDraft(previous=>({...previous,description:event.target.value}))}/></label><button className="button primary" disabled={saving} onClick={()=>void saveCourse(course)}>Save course</button><button className="button secondary" disabled={saving} onClick={()=>setEditingCourseId(null)}>Cancel</button></div>:<><h3>{course.title}</h3><p>{course.duration_weeks} weeks · ₦{(course.fee_minor/100).toLocaleString()} · {course.is_published?"Published":"Draft"}</p><button className="button secondary" onClick={()=>editCourse(course)}>Edit details</button><button className="button secondary" onClick={()=>void toggleCourse(course)}>{course.is_published?"Unpublish":"Publish"}</button></>}</article>;})}</div><div className="panel"><h2>Cohorts & intakes</h2><div className="table-wrap"><table><thead><tr>{["Cohort","Course","Starts","Seats filled","Status","Action"].map(header=><th key={header}>{header}</th>)}</tr></thead><tbody>{cohorts.map(cohort=><tr key={cohort.id}><td>{cohort.name}</td><td>{courses.find(course=>course.id===cohort.course_id)?.title??"Course"}</td><td>{new Date(`${cohort.starts_on}T00:00:00`).toLocaleDateString()}</td><td>{cohort.filled}/{cohort.capacity}</td><td><span className={`status ${cohort.status==="open"?"active":"rejected"}`}>{cohort.status}</span></td><td><button className="button secondary" onClick={()=>void toggleCohort(cohort)}>{cohort.status==="open"?"Close intake":"Reopen"}</button></td></tr>)}</tbody></table></div>{!cohorts.length&&<p>No cohorts have been created.</p>}</div>{!courses.length&&!error&&<div className="panel"><p>No courses have been created.</p></div>}</>;
   if(section==="payments")return <div className="panel"><h2>Payments & transactions</h2>{error&&<p className="form-error">{error}</p>}<Table headers={["Reference","Student","Course","Amount","Method","Status"]} rows={rows}/>{!rows.length&&!error&&<p>No payments have been recorded.</p>}</div>;

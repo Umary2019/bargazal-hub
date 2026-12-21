@@ -40,6 +40,11 @@ keys are required:
 3. `supabase/migrations/20261220000001_academy_lesson_progress.sql`
 4. `supabase/migrations/20261220000002_academy_cohorts.sql`
 5. `supabase/migrations/20261220000003_academy_profile_updates.sql`
+6. `supabase/migrations/20261221000000_academy_admin_user_management.sql`
+
+If the first five migrations are already installed, run only the sixth
+migration in the existing project's SQL Editor before deploying the updated
+Academy app. It adds admin-only functions used by the Users & Roles dashboard.
 
 Academy roles are isolated in
 `academy_user_roles`; grant the initial administrator role from the Supabase SQL
@@ -53,12 +58,19 @@ where email = 'admin@example.com'
 on conflict (user_id) do update set role = excluded.role;
 ```
 
-In Supabase Authentication settings, enable email sign-ups and add
-`https://academy.bargazalandsonstechs.me/**` to the allowed redirect URLs.
-Keep existing redirect URLs for the main Bargazal app. The Academy sends
-confirmation links back to the requested course application. Configure
-production email delivery if confirmation is enabled; users must confirm before
-they can sign in.
+The admin portal's **Users & Roles** page lists accounts that already have an
+Academy role and allows an administrator to change another account's role.
+Accounts from the existing Bargazal system are not automatically given Academy
+access. Application submissions remain student-only; an administrator should
+use a separate student account to apply for courses.
+
+In Lovable, open **More → Users → Settings → Email**. Enable email/password
+sign-up, keep email confirmation enabled, and set the email OTP length to 6.
+The Academy signup screen asks users to enter that emailed code.
+
+In **More → Emails → Auth emails**, configure the **Confirm signup** template to
+show the Supabase OTP variable `{{ .Token }}` rather than only a confirmation
+link. Keep the sender domain active so users receive the code.
 
 Provision instructors in the same role table, then assign each instructor to
 their courses (both steps require the Academy administrator's database access):
