@@ -10,3 +10,9 @@ export function getAcademyNextPath(search: string, origin: string, fallback = "/
     return fallback;
   }
 }
+
+export function getAcademyAuthRedirectUrl(origin: string, search: string): string {
+  const redirect = new URL("/auth/callback", origin);
+  redirect.searchParams.set("next", getAcademyNextPath(search, origin));
+  return redirect.toString();
+}

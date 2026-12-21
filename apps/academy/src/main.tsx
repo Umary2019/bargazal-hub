@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowLeft, ArrowRight, Award, Bell, BookOpen, CalendarDays, Check,
@@ -9,7 +9,7 @@ import {
 import "./styles.css";
 import "./learning.css";
 import { supabase, supabaseConfigured } from "./supabase";
-import { getAcademyNextPath } from "./auth-flow";
+import { getAcademyAuthRedirectUrl, getAcademyNextPath } from "./auth-flow";
 
 type Programme = {
   slug: string;
@@ -403,6 +403,40 @@ function Login() {
   return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>ONE LEARNING COMMUNITY</span><h1>Build skills.<br />Build your future.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={signIn}><span>WELCOME BACK</span><h1>Sign in to Academy</h1><p>Continue to your learning workspace.</p><label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Password<input name="password" type="password" autoComplete="current-password" required /></label><label>Portal<select value={role} onChange={e=>setRole(e.target.value)}><option value="student">Student</option><option value="instructor">Instructor</option><option value="admin">Administrator</option></select></label>{error&&<p className="form-error">{error}</p>}<button className="button primary" type="submit" disabled={submitting}>{submitting?"Signing in...":"Sign in"} <ArrowRight /></button>{!supabaseConfigured&&<small className="demo-note">Supabase is not configured; portal preview only. Authentication and payments are disabled.</small>}<small className="demo-note">New to the Academy? <Link to={`/register?next=${encodeURIComponent(registerNextPath)}`}>Create an account</Link></small></form></main></div>;
 }
 
+function AuthCallback() {
+  const [error,setError]=useState("");
+  const started=useRef(false);
+  const nextPath=getAcademyNextPath(location.search,location.origin);
+  useEffect(()=>{
+    if(started.current)return;
+    started.current=true;
+    const completeConfirmation=async()=>{
+      try{
+        if(!supabase)throw new Error("Email confirmation is unavailable until the Academy database is configured.");
+        const params=new URLSearchParams(location.search);
+        const callbackError=params.get("error_description");
+        if(callbackError)throw new Error(callbackError);
+        const tokenHash=params.get("token_hash");
+        if(tokenHash){
+          if(params.get("type")!=="signup")throw new Error("This is not a valid Academy signup confirmation link.");
+          const {data,error:verifyError}=await supabase.auth.verifyOtp({token_hash:tokenHash,type:"signup"});
+          if(verifyError)throw verifyError;
+          if(!data.user)throw new Error("The confirmation link was accepted, but no Academy account was returned.");
+        }else{
+          const {data,error:sessionError}=await supabase.auth.getSession();
+          if(sessionError)throw sessionError;
+          if(!data.session)throw new Error("This confirmation link is invalid or expired. Request a new confirmation email.");
+        }
+        go(nextPath);
+      }catch(reason){
+        setError(errorMessage(reason,"Unable to confirm your email. Request a new confirmation email and try again."));
+      }
+    };
+    void completeConfirmation();
+  },[nextPath]);
+  return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>EMAIL CONFIRMATION</span><h1>Almost there.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><section><span>EMAIL CONFIRMATION</span><h1>{error?"Confirmation link unavailable":"Confirming your email"}</h1>{error?<><p className="form-error">{error}</p><Link to="/register" className="button primary">Return to registration <ArrowRight /></Link></>:<p>Please wait while we finish verifying your account.</p>}</section></main></div>;
+}
+
 function Register() {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -412,6 +446,7 @@ function Register() {
   const [verifying,setVerifying]=useState(false);
   const [resending,setResending]=useState(false);
   const nextPath=getAcademyNextPath(location.search,location.origin);
+  const emailRedirectTo=getAcademyAuthRedirectUrl(location.origin,location.search);
   const verifySignupCode=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();setError("");setNotice("");
     if(!supabase){setError("Email verification is unavailable until the Academy database is configured.");return;}
@@ -442,10 +477,14 @@ function Register() {
     if(!supabase){setError("Email verification is unavailable until the Academy database is configured.");return;}
     setResending(true);
     try{
-      const {error:resendError}=await supabase.auth.resend({type:"signup",email:verificationEmail});
+      const {error:resendError}=await supabase.auth.resend({
+        type:"signup",
+        email:verificationEmail,
+        options:{emailRedirectTo},
+      });
       if(resendError)throw resendError;
       setVerificationCode("");
-      setNotice("A new verification code has been sent. Check your inbox and spam folder.");
+      setNotice("A new confirmation email was requested. Check your inbox and spam folder for a code or link.");
     }catch(reason){
       setError(errorMessage(reason,"Unable to resend the verification code. Please try again."));
     }finally{
@@ -462,38 +501,49 @@ function Register() {
       const {data:result,error:registerError}=await supabase.auth.signUp({
         email,
         password:String(data.get("password")),
-        options:{data:{full_name:String(data.get("fullName")),phone:String(data.get("phone"))}},
+        options:{
+          data:{full_name:String(data.get("fullName")),phone:String(data.get("phone"))},
+          emailRedirectTo,
+        },
       });
       if(registerError){
         if(!/already registered|already exists/i.test(registerError.message))throw registerError;
-        const {error:resendError}=await supabase.auth.resend({type:"signup",email});
+        const {error:resendError}=await supabase.auth.resend({
+          type:"signup",
+          email,
+          options:{emailRedirectTo},
+        });
         if(resendError)throw resendError;
         setVerificationEmail(email);
-        setNotice("If this account still needs verification, a new code has been sent. If it is already verified, sign in instead.");
+        setNotice("If this account still needs verification, a confirmation email was requested. Check your inbox for a code or link. If it is already verified, sign in instead.");
         return;
       }
       if(result.user?.identities?.length===0){
-        const {error:resendError}=await supabase.auth.resend({type:"signup",email});
+        const {error:resendError}=await supabase.auth.resend({
+          type:"signup",
+          email,
+          options:{emailRedirectTo},
+        });
         if(resendError)throw resendError;
         setVerificationEmail(email);
-        setNotice("If this account still needs verification, a new code has been sent. If it is already verified, sign in instead.");
+        setNotice("If this account still needs verification, a confirmation email was requested. Check your inbox for a code or link. If it is already verified, sign in instead.");
         return;
       }
       if(result.session){
         const {error:signOutError}=await supabase.auth.signOut();
         if(signOutError)throw signOutError;
-        throw new Error("No verification code was sent because email confirmation is disabled. Enable it in Lovable and use an unverified email to test.");
+        throw new Error("No confirmation email was sent because email confirmation is disabled. Enable it in Lovable and use an unverified email to test.");
       }
       setVerificationEmail(email);
       setVerificationCode("");
-      setNotice("We sent a verification code. Enter it below to confirm your email and continue.");
+      setNotice("Check your inbox for a confirmation code or link. Enter the code below, or open the link to continue.");
     }catch(reason){
       setError(errorMessage(reason,"Unable to create your Academy account. Please try again."));
     }finally{
       setSubmitting(false);
     }
   };
-  if(verificationEmail)return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>VERIFY YOUR EMAIL</span><h1>One quick step<br />to get started.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={verifySignupCode}><span>EMAIL VERIFICATION</span><h1>Enter your code</h1><p>We sent a verification code to <b>{verificationEmail}</b>. Enter it here to verify your account and continue.</p><label>Verification code<input name="verificationCode" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" minLength={6} maxLength={8} value={verificationCode} onChange={event=>setVerificationCode(event.target.value.replace(/\D/g,"").slice(0,8))} required /></label>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<button className="button primary" type="submit" disabled={verifying}>{verifying?"Verifying...":"Verify and continue"} <ArrowRight /></button><button className="button secondary" type="button" onClick={()=>void resendSignupCode()} disabled={resending}>{resending?"Sending code...":"Resend code"}</button><button className="button secondary" type="button" onClick={()=>{setVerificationEmail("");setVerificationCode("");setNotice("");setError("");}}>Use a different email</button><small className="demo-note">Already verified? <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link></small></form></main></div>;
+  if(verificationEmail)return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>VERIFY YOUR EMAIL</span><h1>One quick step<br />to get started.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={verifySignupCode}><span>EMAIL VERIFICATION</span><h1>Check your email</h1><p>Look for a confirmation code or link sent to <b>{verificationEmail}</b>. Enter the code here, or open the link to continue.</p><label>Verification code<input name="verificationCode" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" minLength={6} maxLength={8} value={verificationCode} onChange={event=>setVerificationCode(event.target.value.replace(/\D/g,"").slice(0,8))} required /></label>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<button className="button primary" type="submit" disabled={verifying}>{verifying?"Verifying...":"Verify and continue"} <ArrowRight /></button><button className="button secondary" type="button" onClick={()=>void resendSignupCode()} disabled={resending}>{resending?"Sending email...":"Resend confirmation email"}</button><button className="button secondary" type="button" onClick={()=>{setVerificationEmail("");setVerificationCode("");setNotice("");setError("");}}>Use a different email</button><small className="demo-note">Already verified? <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link></small></form></main></div>;
   return <div className="auth-layout"><div className="auth-visual"><Brand inverse /><div><span>START LEARNING</span><h1>Your next skill<br />starts here.</h1></div></div><main><Link to="/" className="auth-home">← Back to academy</Link><form onSubmit={register}><span>CREATE ACCOUNT</span><h1>Join the Academy</h1><p>Create a student account to submit an application and track your learning.</p><label>Full name<input name="fullName" autoComplete="name" required /></label><label>Email address<input name="email" type="email" autoComplete="email" required /></label><label>Phone number<input name="phone" type="tel" autoComplete="tel" required /></label><label>Password<input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>{error&&<p className="form-error">{error}</p>}{notice&&<p className="success-text">{notice}</p>}<button className="button primary" type="submit" disabled={submitting}>{submitting?"Creating account...":"Create account"} <ArrowRight /></button><small className="demo-note">Already registered? <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>Sign in</Link></small></form></main></div>;
 }
 
@@ -1682,6 +1732,7 @@ function App() {
   if(path.startsWith("/courses/")) return <CoursePage slug={path.split("/").pop()??""} />;
   if(path==="/apply") return <Apply />;
   if(path==="/payment/callback") return <PaymentCallback />;
+  if(path==="/auth/callback") return <AuthCallback />;
   if(path==="/login") return <Login />;
   if(path==="/register") return <Register />;
   if(path==="/contact") return <ContactPage />;

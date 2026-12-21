@@ -66,11 +66,15 @@ use a separate student account to apply for courses.
 
 In Lovable, open **More → Users → Settings → Email**. Enable email/password
 sign-up, keep email confirmation enabled, and set the email OTP length to 6.
-The Academy signup screen asks users to enter that emailed code.
+The Academy signup screen accepts an emailed code or a confirmation link.
 
-In **More → Emails → Auth emails**, configure the **Confirm signup** template to
-show the Supabase OTP variable `{{ .Token }}` rather than only a confirmation
-link. Keep the sender domain active so users receive the code.
+In **More → Emails → Auth emails**, configure the **Confirm signup** template
+with the Supabase OTP variable `{{ .Token }}` if you want users to enter a code.
+The Academy also supports confirmation links and returns them to its
+`/auth/callback` route. Add
+`https://academy.bargazalandsonstechs.me/auth/callback` to the Supabase Auth
+redirect URL allow list. Keep the sender domain active so confirmation emails
+can be delivered.
 
 Provision instructors in the same role table, then assign each instructor to
 their courses (both steps require the Academy administrator's database access):
