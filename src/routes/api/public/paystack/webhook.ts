@@ -21,28 +21,6 @@ type PaystackEvent = {
   };
 };
 
-async function forwardAcademyPaystackEvent(body: string, signature: string) {
-  try {
-    const response = await fetch("https://academy.bargazalandsonstechs.me/api/paystack/webhook", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-paystack-signature": signature,
-      },
-      body,
-    });
-    const responseBody = (await response.text()).trim();
-    if (!response.ok || (responseBody !== "OK" && responseBody !== "Ignored")) {
-      console.error("Academy Paystack webhook forwarding failed", response.status);
-      return new Response("Academy payment event could not be processed", { status: 502 });
-    }
-    return new Response(responseBody);
-  } catch (error) {
-    console.error("Academy Paystack webhook forwarding failed", error);
-    return new Response("Academy payment event could not be forwarded", { status: 502 });
-  }
-}
-
 export const Route = createFileRoute("/api/public/paystack/webhook")({
   server: {
     handlers: {
@@ -63,13 +41,12 @@ export const Route = createFileRoute("/api/public/paystack/webhook")({
         const reference = payload.data?.reference;
         if (!reference) return new Response("ok");
 
+        const metadata = payload.data?.metadata;
         if (
-          Object.prototype.hasOwnProperty.call(
-            payload.data?.metadata ?? {},
-            "academy_application_id",
-          )
+          Object.prototype.hasOwnProperty.call(metadata ?? {}, "academy_application_id") ||
+          Object.prototype.hasOwnProperty.call(metadata ?? {}, "academy_course_id")
         ) {
-          return forwardAcademyPaystackEvent(body, signature);
+          return new Response("ok");
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
