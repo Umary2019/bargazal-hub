@@ -1,6 +1,13 @@
 drop trigger if exists on_auth_user_academy_profile on auth.users;
-drop trigger if exists academy_application_validate_cohort on public.academy_applications;
-drop trigger if exists academy_application_paid_enrolment on public.academy_applications;
+
+do $$
+begin
+  if to_regclass('public.academy_applications') is not null then
+    execute 'drop trigger if exists academy_application_validate_cohort on public.academy_applications';
+    execute 'drop trigger if exists academy_application_paid_enrolment on public.academy_applications';
+  end if;
+end;
+$$;
 
 do $$
 declare
@@ -22,7 +29,6 @@ begin
 end;
 $$;
 
-drop function if exists public.academy_admin_set_user_role(uuid, public.academy_role);
 drop function if exists public.academy_admin_list_users();
 drop function if exists public.academy_complete_lesson(uuid);
 drop function if exists public.academy_validate_application_cohort();
@@ -31,6 +37,14 @@ drop function if exists public.academy_settle_payment(text, integer, text, times
 drop function if exists public.academy_handle_profile();
 drop function if exists public.handle_academy_profile();
 drop function if exists public.academy_role();
+
+do $$
+begin
+  if to_regtype('public.academy_role') is not null then
+    execute 'drop function if exists public.academy_admin_set_user_role(uuid, public.academy_role)';
+  end if;
+end;
+$$;
 
 drop table if exists public.academy_lesson_progress;
 drop table if exists public.academy_certificates;
